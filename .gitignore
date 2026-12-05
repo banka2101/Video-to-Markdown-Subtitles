@@ -1,0 +1,11 @@
+/.build/
+/portable/
+/smoke/
+/dist/
+/release/
+/models/
+/.runtime/
+/exports/
+/settings.json
+/*.exe
+*.part

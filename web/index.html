@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>课听</title>
+  <style>@@CSS@@</style>
+  <script>
+    window.addEventListener('error', (event) => {
+      window.chrome?.webview?.postMessage({action: 'scriptError', detail: event.message || 'Material module error'});
+    });
+  </script>
+  <script type="module">@@MATERIAL@@</script>
+</head>
+<body>
+  <header class="bar">
+    <div class="identity">
+      <div class="mark" aria-hidden="true"><i>graphic_eq</i></div>
+      <div><h1>课听</h1><p>本地语音字幕</p></div>
+    </div>
+    <div class="open-actions" aria-label="选择字幕来源">
+	  <md-outlined-button id="models" aria-label="模型与设置"><i slot="icon" aria-hidden="true">graphic_eq</i>模型</md-outlined-button>
+      <md-filled-tonal-button id="folder" title="将文件夹当前层所有视频逐个极速转写为独立 MD，无需播放">文件夹所有视频 → MD</md-filled-tonal-button>
+      <md-filled-tonal-button id="desktop" data-action="102"><i slot="icon" aria-hidden="true">graphic_eq</i><span>系统声音</span></md-filled-tonal-button>
+      <md-filled-button id="open" data-action="101"><i slot="icon" aria-hidden="true">folder_open</i>打开视频</md-filled-button>
+    </div>
+  </header>
+  <main>
+    <section class="watch" aria-label="播放器">
+      <div class="stage">
+        <div id="video-mount" hidden></div>
+        <div class="stage-content" id="idle" role="button" tabindex="0" aria-label="选择一个视频，打开文件">
+          <div class="stage-mark" aria-hidden="true"><i>subtitles</i></div>
+          <h2>选择一个视频</h2>
+          <p>打开本地音视频，或为浏览器和其他播放器开启系统字幕。</p>
+        </div>
+        <div class="stage-content" id="system" hidden>
+          <div class="stage-mark" aria-hidden="true"><i>graphic_eq</i></div>
+          <h2>系统声音</h2>
+          <p id="system-note">字幕显示在可拖动的置顶窗口。</p>
+        </div>
+        <div class="caption" id="caption" hidden></div>
+      </div>
+      <div class="transport">
+        <div class="timeline">
+          <md-slider id="position" min="0" max="1" step="0.1" value="0" disabled aria-label="播放进度"></md-slider>
+          <span id="clock">00:00:00 / 00:00:00</span>
+          <md-outlined-button id="fullscreen" disabled>全屏</md-outlined-button>
+		  <md-outlined-button id="subtitle-layout" disabled>画面内字幕</md-outlined-button>
+        </div>
+        <div class="transport-row">
+          <md-filled-button id="play" data-action="103" disabled><i id="play-icon" slot="icon" aria-hidden="true">play_arrow</i><span>播放</span></md-filled-button>
+          <div class="skip-group" aria-label="调整进度或倍速">
+            <md-filled-tonal-button id="back" data-action="104" disabled><i slot="icon" aria-hidden="true">replay_10</i>后退</md-filled-tonal-button>
+            <md-filled-tonal-button id="forward" data-action="105" disabled><i slot="icon" aria-hidden="true">forward_10</i>快进</md-filled-tonal-button>
+            <md-filled-tonal-button id="speed" data-action="106" disabled aria-label="切换播放速度">1.0×</md-filled-tonal-button>
+          </div>
+          <md-filled-tonal-button id="batch" data-action="107" disabled title="以模型最高速度完整转写并自动导出 MD，无需播放视频"><i slot="icon" aria-hidden="true">subject</i><span>极速转写</span></md-filled-tonal-button>
+          <p id="media-title" class="media-title"></p>
+		  <md-outlined-button id="unload" disabled aria-label="卸载视频，保存已有逐字稿"><span aria-hidden="true">×</span></md-outlined-button>
+        </div>
+      </div>
+    </section>
+    <aside class="transcript">
+      <header class="transcript-head">
+        <h2>逐字稿</h2>
+        <p id="engine">Qwen3-ASR 1.7B</p>
+      </header>
+      <div id="empty-transcript"><i aria-hidden="true">notes</i><p>转写内容会显示在这里</p></div>
+      <ol id="transcript-list" aria-label="字幕段落" hidden></ol>
+      <div class="export">
+
+        <div class="export-row">
+          <md-filled-button id="md" data-action="108" disabled><i slot="icon" aria-hidden="true">download</i>导出 MD</md-filled-button>
+          <md-outlined-button id="srt" data-action="109" disabled>导出 SRT</md-outlined-button>
+        </div>
+        <md-outlined-button id="open-exports"><i slot="icon" aria-hidden="true">folder_open</i>打开输出文件夹</md-outlined-button>
+      </div>
+    </aside>
+    <section id="fast-panel" hidden aria-labelledby="fast-title">
+      <div class="fast-card"><h2 id="fast-title">极速转写中</h2>
+        <p id="fast-video"></p><progress id="fast-progress" aria-label="当前视频转写进度"></progress>
+        <p id="fast-count"></p><p>完成后自动保存 MD，停止后可导出已识别的内容。</p>
+        <md-filled-tonal-button id="stop-fast">停止转写</md-filled-tonal-button>
+      </div>
+    </section>
+  </main>
+  <footer><span id="status" role="status">选择本地视频</span><span id="adapter" title=""></span></footer>
+  <md-dialog id="model-dialog" aria-label="模型与字幕">
+    <div slot="headline" id="model-dialog-title">模型与字幕</div><div slot="content" class="model-dialog-content">
+    <p class="dialog-note">暂停播放并结束转写后可切换模型。已装载的模型会保留在内存中，换视频无需再次装载。</p>
+    <md-outlined-select id="model-select" label="识别模型"></md-outlined-select>
+    <md-outlined-select id="backend-select" label="推理设备">
+      <md-select-option value="auto" selected><div slot="headline">自动检测（优先 GPU）</div></md-select-option>
+      <md-select-option value="gpu"><div slot="headline">GPU · Vulkan</div></md-select-option>
+      <md-select-option value="cpu"><div slot="headline">CPU</div></md-select-option>
+    </md-outlined-select>
+    <p id="device-status"></p>
+    <p id="model-folder" class="folder-path"></p>
+    <p id="model-status" role="status"></p>
+    <div class="dialog-row">
+      <md-filled-tonal-button id="models-folder"><i slot="icon" aria-hidden="true">folder_open</i>打开模型目录</md-filled-tonal-button>
+      <md-outlined-button id="rescan-models">重新扫描</md-outlined-button>
+      <md-outlined-button id="remove-model">卸载模型</md-outlined-button>
+    </div>
+    <div id="remove-confirm" hidden><p id="remove-prompt"></p><md-outlined-button id="keep-model">取消</md-outlined-button> <md-filled-button id="confirm-remove">确认卸载</md-filled-button>
+    </div>
+    <p class="dialog-note">每个模型放在 models 的独立子目录。已适配 Qwen3-ASR、Whisper ONNX、Gemma 4 音频模型。Qwen/Gemma 可用 CPU 或 Vulkan GPU；当前 Whisper 适配器使用 CPU。具体文件见模型目录说明。</p>
+
+    <section class="model-downloads" aria-label="模型下载"><h3>模型下载</h3><p class="dialog-note">后台从魔搭下载并校验，完成后即可选择。下面列出的模型均有对应适配器；模型大小和准确率不同，默认仍为 Qwen 1.7B。</p><div id="download-task" hidden><p id="download-label" role="status"></p><progress id="download-progress" max="1" value="0"></progress><md-outlined-button id="cancel-download">取消下载</md-outlined-button></div><div id="download-offers"></div></section>
+    </div><div slot="actions"><md-filled-button id="models-done">完成</md-filled-button></div>
+  </md-dialog>
+  <script>@@APP@@</script>
+</body>
+</html>

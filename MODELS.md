@@ -1,0 +1,35 @@
+# 添加模型
+
+在 `models` 内为每个模型创建一个子目录，在软件「模型 → 重新扫描」后选择。界面显示该模型的完整目录。文件齐全才会出现在列表中；装载时仍会验证引擎是否兼容。
+
+## 推荐：Qwen3-ASR GGUF
+
+每个子目录放一份主权重和一份配套音频编码器：
+
+```text
+models/
+  qwen3-asr-0.6b-gpu/
+    Qwen3-ASR-0.6B-Q8_0.gguf
+    mmproj-Qwen3-ASR-0.6B-BF16.gguf
+  qwen3-asr-gpu/
+    Qwen3-ASR-1.7B-Q8_0.gguf
+    mmproj-Qwen3-ASR-1.7B-BF16.gguf
+```
+
+两种规格都可选择自动、GPU 或 CPU，文件夹名中的 `gpu` 只是保留已有目录的兼容名称，不限制设备。一个目录只能有一份主 GGUF 和一份以 `mmproj` 开头的 GGUF；多份量化版本请分目录放，防止选错配套文件。0.6B 主权重约 805 MB，音频编码器约 379 MB；1.7B 主权重约 2.17 GB，音频编码器约 642 MB。默认保留 1.7B。
+
+来源：[魔搭 0.6B](https://modelscope.cn/models/ggml-org/Qwen3-ASR-0.6B-GGUF)、[魔搭 1.7B](https://modelscope.cn/models/ggml-org/Qwen3-ASR-1.7B-GGUF)。`Prepare-Model.ps1 -Model 0.6B` 或 `-Model 1.7B` 可下载并校验已知版本。
+
+## 兼容已有 Sherpa Qwen3-ASR ONNX
+
+单独一个子目录需要：`conv_frontend.onnx`、`encoder.int8.onnx`、`decoder.int8.onnx` 和 `tokenizer` 下的 `vocab.json`、`merges.txt`、`tokenizer_config.json`。此适配器使用 CPU。标准规格如果同时有完整 GGUF，会优先显示共用 CPU/GPU 的 GGUF，避免列表中重复规格。
+
+现有适配器包括 Qwen3-ASR、Whisper ONNX 与 Gemma 4 E2B/E4B 音频。普通语言/视觉模型、FunASR 及不配套的音频编码器不能通过改名接入。自定义子目录名会作为列表名称。请勿仅凭文件名判断参数量或量化精度，使用权重发布页和模型信息核实。
+
+## Whisper ONNX（CPU）
+
+放入一个完整的 encoder.int8.onnx、decoder.int8.onnx、tokens.txt 配套组，文件名可带同一前缀，例如 tiny-encoder.int8.onnx、tiny-decoder.int8.onnx、tiny-tokens.txt。Tiny 和 Turbo 均已实测；Turbo/v3 使用 128 维音频特征，Tiny 使用 80 维。短片段补足 Whisper 所需音频窗口，中文转写固定使用 zh/transcribe。当前适配器只支持 CPU，强制 GPU 会明确报错。Tiny 适合兼容验证，不推荐中文高精度转写。
+
+## Gemma 4 音频（CPU / Vulkan GPU）
+
+使用 gemma-4-e2b 子目录，放入 gemma-4-E2B-it-Q4_0.gguf 和 mmproj-gemma-4-E2B-it-Q8_0.gguf。下载中心提供已验证的这组约 3.40 GB 权重。该模型通过音频对话模板执行原文转写，并关闭思考输出；Gemma 3、仅支持视觉的版本或缺少音频编码器的 GGUF 不等于可用的 ASR 模型。
