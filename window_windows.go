@@ -197,7 +197,7 @@ func runWindow(root, initial string, checkWeb bool) error {
 		return fmt.Errorf("无法注册字幕窗")
 	}
 	const useDefault = -0x80000000
-	w.hwnd = createControl("QwenSubtitlePortable", "课听 · Qwen 字幕", 0x02CF0000, 0,
+	w.hwnd = createControl("QwenSubtitlePortable", "课听 · Video to Markdown", 0x02CF0000, 0,
 		useDefault, useDefault, w.scale(1170), w.scale(760), 0, 0)
 	if w.hwnd == 0 {
 		return fmt.Errorf("无法创建窗口")

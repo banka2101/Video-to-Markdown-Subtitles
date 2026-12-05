@@ -1,10 +1,10 @@
 # Agent 命令行入口
 
-入口是同一个 `QwenSubtitle.exe --cli ...`，不会打开新的主界面或控制台窗口，也不在图形界面展示命令行控件。返回一个 UTF-8 JSON 对象：`version: 1`、`ok: true/false`，成功退出码 0，失败退出码 1；失败包含 `code`、`error`。agent 应通过子进程捕获 stdout，避免依赖 Windows 图形程序的终端等待行为。
+入口是同一个 `VideoToMarkdown.exe --cli ...`，不会打开新的主界面或控制台窗口，也不在图形界面展示命令行控件。返回一个 UTF-8 JSON 对象：`version: 1`、`ok: true/false`，成功退出码 0，失败退出码 1；失败包含 `code`、`error`。agent 应通过子进程捕获 stdout，避免依赖 Windows 图形程序的终端等待行为。
 
 ```python
 import json, subprocess
-exe = r"C:\Apps\QwenSubtitle\QwenSubtitle.exe"
+exe = r"C:\Apps\QwenSubtitle\VideoToMarkdown.exe"
 result = subprocess.run([exe, "--cli", "models"], capture_output=True,
                         text=True, encoding="utf-8", timeout=30)
 response = json.loads(result.stdout)
@@ -15,11 +15,11 @@ Python 仅是 agent 的调用示例，软件运行无需 Python。
 ## 无需打开界面的命令
 
 ```text
-QwenSubtitle.exe --cli help
-QwenSubtitle.exe --cli models
-QwenSubtitle.exe --cli devices
-QwenSubtitle.exe --cli transcribe "E:\视频\第一课.mp4" --model 0.6B --backend gpu --format both
-QwenSubtitle.exe --cli batch "E:\视频" --model 1.7B --backend auto --format md
+VideoToMarkdown.exe --cli help
+VideoToMarkdown.exe --cli models
+VideoToMarkdown.exe --cli devices
+VideoToMarkdown.exe --cli transcribe "E:\视频\第一课.mp4" --model 0.6B --backend gpu --format both
+VideoToMarkdown.exe --cli batch "E:\视频" --model 1.7B --backend auto --format md
 ```
 
 - `models` 返回完整模型目录、模型 ID、当前设置。`devices` 返回实际 Vulkan 设备和 CPU 能力；DXGI 列表只是硬件清单。

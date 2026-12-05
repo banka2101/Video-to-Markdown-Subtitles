@@ -77,6 +77,15 @@ func (w *window) paintOverlay() {
 			line = "正在结束字幕…"
 		}
 	}
+	if waiting && w.settings.Language == "en" && w.modelError == "" {
+		line = "Waiting for system audio…"
+		if w.preparing {
+			line = "Loading model…"
+		}
+		if w.desktopStopping {
+			line = "Stopping captions…"
+		}
+	}
 	hot := 0
 	if hover {
 		hot = w.overlayButton(cursor.x-r.left, cursor.y-r.top, width)
@@ -127,7 +136,11 @@ func (w *window) paintOverlay() {
 	pixels := unsafe.Slice((*uint32)(unsafe.Pointer(memory)), int(width*height))
 	clear(pixels)
 	if hover {
-		w.write(dc, "课听 · 拖动移动，边缘缩放", rect{w.scale(18), w.scale(10), width - w.scale(140), w.scale(40)}, 12, false, color(0xffffff), 0x24)
+		hint := "课听 · 拖动移动，边缘缩放"
+		if w.settings.Language == "en" {
+			hint = "Drag to move · Resize at edges"
+		}
+		w.write(dc, hint, rect{w.scale(18), w.scale(10), width - w.scale(140), w.scale(40)}, 12, false, color(0xffffff), 0x24)
 		for i, label := range []string{"−", "+", "×"} {
 			x := width - w.scale(int32(136-i*44))
 			w.write(dc, label, rect{x, w.scale(6), x + w.scale(40), w.scale(42)}, 23, false, color(0xffffff), 0x25)

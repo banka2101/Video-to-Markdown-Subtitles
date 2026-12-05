@@ -23,6 +23,9 @@ var pageHTML string
 //go:embed web/app.css
 var pageCSS string
 
+//go:embed web/locale.js
+var localeJS string
+
 //go:embed web/app.js
 var pageJS string
 
@@ -200,7 +203,7 @@ func (s *webShell) start(hr, value uintptr) {
 	controller.call(4, 1)
 	css := strings.NewReplacer("@@ICONS@@", base64.StdEncoding.EncodeToString(iconFont),
 		"@@INTER@@", base64.StdEncoding.EncodeToString(interFont)).Replace(pageCSS)
-	html := strings.NewReplacer("@@CSS@@", css, "@@APP@@", pageJS, "@@MATERIAL@@", componentsJS).Replace(pageHTML)
+	html := strings.NewReplacer("@@CSS@@", css, "@@APP@@", localeJS+"\n"+pageJS, "@@MATERIAL@@", componentsJS).Replace(pageHTML)
 	info, _ := os.Stat(s.owner.webTestMedia)
 	if s.owner.checkWeb && s.owner.webTestMedia != "" && info != nil && !info.IsDir() {
 		html = strings.Replace(html, "</body>", "<script>"+interactionCheckJS+"</script></body>", 1)
@@ -237,6 +240,7 @@ func coText(object *comObject, slot int) string {
 }
 
 type webRequest struct {
+	Language      string  `json:"language"`
 	Action        string  `json:"action"`
 	Button        int     `json:"button"`
 	Position      float64 `json:"position"`
@@ -417,6 +421,17 @@ func (s *webShell) apply(req webRequest) {
 		if w.fastTranscribing() {
 			w.action(batchID)
 		}
+	case "setLanguage":
+		if req.Language == "en" || req.Language == "zh-CN" {
+			settings := w.settings
+			settings.Language = req.Language
+			if err := savePreferences(w.root, settings); err == nil {
+				w.settings = settings
+				w.overlayRenderKey = ""
+			} else {
+				w.status = err.Error()
+			}
+		}
 	case "openExports":
 		path := filepath.Join(w.root, "exports")
 		if err := os.MkdirAll(path, 0755); err != nil {
@@ -547,7 +562,7 @@ func (s *webShell) send() {
 		"backend": w.settings.Backend, "deviceStatus": deviceDescription(),
 		"modelBusy": w.modelInUse(),
 		"preparing": w.preparing, "modelError": w.modelError,
-		"subtitleLayout": w.settings.SubtitleLayout, "controlsVisible": w.controlsVisible,
+		"language": w.settings.Language, "subtitleLayout": w.settings.SubtitleLayout, "controlsVisible": w.controlsVisible,
 		"time": timestamp(at, false), "total": timestamp(time.Duration(w.length*float64(time.Second)), false),
 		"speed":   speeds[w.speed],
 		"playing": w.player != nil && w.player.property("pause") != "yes" && w.player.property("pause") != "true",

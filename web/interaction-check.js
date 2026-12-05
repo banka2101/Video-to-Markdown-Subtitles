@@ -11,7 +11,12 @@
   try {
    if(step===0&&data.hasCaptions){advance(1);if(data.playing)$('play').click();}
    else if(step===1&&!data.playing&&!data.modelBusy){advance(2);$('models').click();}
-   else if(step===2&&data.modelDialog){advance(21);$('model-dialog').shadowRoot.querySelector('dialog').click();}
+   else if(step===2&&data.modelDialog){advance(201);$('ui-language').value='en';$('ui-language').dispatchEvent(new Event('change'));}
+   else if(step===201&&data.language==='en'){
+    if(document.documentElement.lang!=='en'||!$('open').textContent.includes('Open video'))throw Error('English labels failed');
+    advance(202);$('ui-language').value='zh-CN';$('ui-language').dispatchEvent(new Event('change'));
+   }
+   else if(step===202&&data.language==='zh-CN'){if(!$('open').textContent.includes('打开视频'))throw Error('Chinese labels failed');report('language round trip passed');advance(21);$('model-dialog').shadowRoot.querySelector('dialog').click();}
    else if(step===21&&!data.modelDialog){report('Material scrim dismissal passed');advance(22);$('models').click();}
    else if(step===22&&data.modelDialog){
     if(!$('model-dialog').open)throw Error('model dialog failed to open');

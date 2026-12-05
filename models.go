@@ -163,6 +163,7 @@ func currentModel(root string) (modelSpec, error) {
 }
 
 type preferences struct {
+	Language       string   `json:"language,omitempty"`
 	Model          string   `json:"model"`
 	Backend        string   `json:"backend"`
 	FontSize       int32    `json:"subtitleFontSize"`

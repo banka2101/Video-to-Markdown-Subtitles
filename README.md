@@ -1,12 +1,14 @@
 # 课听 · 视频转 Markdown 与中文字幕
 
+[English](README.en.md) · 简体中文
+
 一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。软件由本地 ASR 模型赋能。
 
 ![课听主界面](docs/images/home.png)
 
 ## 从视频到学习文档
 
-1. 从本项目的发行版下载 Windows x64 便携 ZIP，解压整个目录，双击首层的 `QwenSubtitle.exe`。
+1. 从本项目的发行版下载 Windows x64 便携 ZIP，解压整个目录，双击首层的 `VideoToMarkdown.exe`。点击「模型」可在「界面语言 / Language」中切换 English。
 2. 打开「模型」，从魔搭下载识别模型。默认推荐 Qwen3-ASR 1.7B；只使用 CPU 时建议从 0.6B 开始。模型就绪后可以离线转写。
 3. 打开一个视频，点「极速转写」。完成后，点「打开输出文件夹」取出 MD。要整理一套课，点「文件夹所有视频 → MD」，每个视频会生成独立文档。
 

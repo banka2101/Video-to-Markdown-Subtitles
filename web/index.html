@@ -90,6 +90,7 @@
   <md-dialog id="model-dialog" aria-label="模型与字幕">
     <div slot="headline" id="model-dialog-title">模型与字幕</div><div slot="content" class="model-dialog-content">
     <p class="dialog-note">暂停播放并结束转写后可切换模型。已装载的模型会保留在内存中，换视频无需再次装载。</p>
+    <md-outlined-select id="ui-language" label="界面语言 / Language"><md-select-option value="zh-CN"><div slot="headline">简体中文</div></md-select-option><md-select-option value="en"><div slot="headline">English</div></md-select-option></md-outlined-select>
     <md-outlined-select id="model-select" label="识别模型"></md-outlined-select>
     <md-outlined-select id="backend-select" label="推理设备">
       <md-select-option value="auto" selected><div slot="headline">自动检测（优先 GPU）</div></md-select-option>

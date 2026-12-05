@@ -102,7 +102,7 @@ func (o *comObject) call(method int, parameters ...uintptr) uintptr {
 }
 
 func messageError(msg string) {
-	text, title := wide(msg), wide("课听 · Qwen 字幕")
+	text, title := wide(msg), wide("课听 · Video to Markdown")
 	win(user, "MessageBoxW", 0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x10)
 }
 

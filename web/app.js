@@ -3,7 +3,7 @@
   const bridge = window.chrome?.webview;
   const $ = (id) => document.getElementById(id);
   const send = (action, data = {}) => bridge?.postMessage({action, ...data});
-  const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const setText = (node, text) => { if (!['caption','fast-video','media-title','model-folder'].includes(node.id)) text=uiLabel(text); if (node.textContent !== text) node.textContent = text; };
   const disabled = (id, value) => $(id).toggleAttribute('disabled', Boolean(value));
   const video = $('video-mount');
   const playback = $('position');
@@ -18,7 +18,7 @@
    removeId=model?id:'';
    $('remove-confirm').hidden=!removeId;
    if(model){
-     setText($('remove-prompt'),'卸载 '+model.name+'？将删除本地权重，之后可重新下载。');
+     setText($('remove-prompt'),uiEnglish?'Uninstall '+model.name+'? Its local weights will be removed. You can download it again.':'卸载 '+model.name+'？将删除本地权重，之后可重新下载。');
      $('keep-model').focus();
    }
  }
@@ -42,6 +42,13 @@
   function render(next) {
     const wasFast=Boolean(state?.fast);
     state = next;
+    const language=next.language==='en'?'en':'zh-CN';
+    if(document.documentElement.lang!==language){
+      uiEnglish=language==='en';document.documentElement.lang=language;
+      for(const update of staticLabels)update();
+      offersReady=false;$('download-offers').replaceChildren();lastCaptions='';
+    }
+    $('ui-language').value=language;
     const fast=Boolean(next.fast);
     $('fast-panel').hidden=!fast;
     for(const area of document.querySelectorAll('.bar,.watch,.transcript')) area.inert=fast;
@@ -52,11 +59,11 @@
       progress.max=count||1;
       if(count)progress.value=next.segmentsDone;else progress.removeAttribute('value');
       setText($('fast-video'),next.title);
-      const file=next.fileCount?'第 '+next.fileNumber+' / '+next.fileCount+' 个视频 · ':'';
-      setText($('fast-count'),file+(count?'已处理 '+next.segmentsDone+' / '+count+' 段':'正在读取视频…'));
+      const file=uiEnglish?(next.fileCount?'Video '+next.fileNumber+' / '+next.fileCount+' · ':''):next.fileCount?'第 '+next.fileNumber+' / '+next.fileCount+' 个视频 · ':'';
+      setText($('fast-count'),file+(count?uiLabel('已处理')+' '+next.segmentsDone+' / '+count+(uiEnglish?' segments':' 段'):uiLabel('正在读取视频…')));
       if(!wasFast)$('stop-fast').focus();
     }else if(wasFast){$('batch').focus();}
-	if(!offersReady&&next.downloadOffers){offersReady=true;for(const offer of next.downloadOffers){const row=document.createElement('article');const title=document.createElement('strong');title.textContent=offer.Name;const note=document.createElement('p');note.textContent=offer.Note;row.append(title,note);if(offer.Repo){const button=document.createElement('md-filled-tonal-button');button.textContent=offer.Supported?'下载并安装':'仅下载权重（未适配）';button.dataset.download=offer.ID;button.dataset.folder=offer.Folder;button.addEventListener('click',()=>send('downloadModel',{modelId:offer.ID}));row.append(button);const remove=document.createElement('md-outlined-button');remove.textContent='卸载';remove.dataset.remove=offer.Folder;remove.addEventListener('click',()=>confirmRemoval(offer.Folder));row.append(remove);}const source=document.createElement('md-outlined-button');source.textContent=offer.Repo?'魔搭页面':'查看官方说明';source.addEventListener('click',()=>send('downloadSource',{modelId:offer.ID}));row.append(source);$('download-offers').append(row);}}
+	if(!offersReady&&next.downloadOffers){offersReady=true;for(const offer of next.downloadOffers){const row=document.createElement('article');const title=document.createElement('strong');title.textContent=offer.Name;const note=document.createElement('p');note.textContent=uiLabel(offer.Note);row.append(title,note);if(offer.Repo){const button=document.createElement('md-filled-tonal-button');button.textContent=offer.Supported?'下载并安装':'仅下载权重（未适配）';button.dataset.download=offer.ID;button.dataset.folder=offer.Folder;button.addEventListener('click',()=>send('downloadModel',{modelId:offer.ID}));row.append(button);const remove=document.createElement('md-outlined-button');remove.textContent=uiLabel('卸载');remove.dataset.remove=offer.Folder;remove.addEventListener('click',()=>confirmRemoval(offer.Folder));row.append(remove);}const source=document.createElement('md-outlined-button');source.textContent=uiLabel(offer.Repo?'魔搭页面':'查看官方说明');source.addEventListener('click',()=>send('downloadSource',{modelId:offer.ID}));row.append(source);$('download-offers').append(row);}}
 	const download=next.download||{};const downloading=['checking','downloading'].includes(download.status);for(const button of document.querySelectorAll('[data-download]')){
    const installed=(next.models||[]).some(m=>m.id===button.dataset.folder);
    button.disabled=downloading||installed;
@@ -106,7 +113,7 @@
     setText($('desktop').querySelector('span'), next.recording ? '停止系统字幕' : '系统声音');
     setText($('batch').querySelector('span'), next.batch ? '停止转写' : '极速转写');
     setText($('status'), next.status || '');
-    $('status').title = next.status || '';
+    $('status').title = uiLabel(next.status || '');
     setText($('adapter'), next.adapter || '未检测到硬件显卡');
     $('adapter').title = next.adapter || '';
     setText($('media-title'), local ? next.title : '');
@@ -138,7 +145,7 @@
         else {
           const button = document.createElement('button');
           button.type = 'button';
-          button.title = '跳到 ' + entry.time;
+          button.title = (uiEnglish?'Seek to ':'跳到 ') + entry.time;
           button.append(timestamp, p);
           button.addEventListener('click', () => send('seek', {position: entry.offset}));
           item.append(button);
@@ -159,6 +166,7 @@
   $('idle').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();send('button',{button:101});}});
   $('open-exports').addEventListener('click',()=>send('openExports'));
   $('stop-fast').addEventListener('click',()=>send('stopFast'));
+  $('ui-language').addEventListener('change',()=>send('setLanguage',{language:$('ui-language').value}));
   $('folder').addEventListener('click', () => send('folder'));
   $('fullscreen').addEventListener('click',()=>send('fullscreen'));
 	$('unload').addEventListener('click',()=>send('unload'));
