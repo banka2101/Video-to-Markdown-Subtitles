@@ -136,8 +136,8 @@ footer { display: flex; gap: 16px; justify-content: space-between; align-items: 
 #subtitle-layout{--md-outlined-button-container-height:32px;white-space:nowrap;}
 #unload{--md-outlined-button-container-height:38px;min-width:42px;}
 .dialog-note{font-size:13px;color:var(--md-sys-color-on-surface-variant);margin:12px 0 18px;line-height:1.7;}
-#model-select{width:100%;}
-#backend-select{width:100%;margin-top:16px;}
+.model-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.model-fields > md-outlined-select { width: 100%; min-width: 0; }
 #device-status{font-size:13px;margin-top:12px;color:var(--md-sys-color-primary);}
 .folder-path{font-size:12px;overflow-wrap:anywhere;margin:12px 0;color:var(--md-sys-color-on-surface-variant);user-select:text;}
 #model-status{font-size:13px;margin:12px 0;}

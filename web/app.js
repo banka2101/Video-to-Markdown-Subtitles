@@ -208,6 +208,12 @@
   Promise.all([...['md-filled-button', 'md-filled-tonal-button', 'md-outlined-button','md-outlined-select','md-select-option','md-dialog','md-slider'].map((tag) => customElements.whenDefined(tag)),document.fonts.ready])
     .then(() => {
       const style=document.createElement('style');style.textContent='.scroller{scrollbar-width:thin;scrollbar-color:#c8bddb transparent}.scroller::-webkit-scrollbar{width:6px}.scroller::-webkit-scrollbar-thumb{background:#c8bddb;border-radius:8px}';$('model-dialog').shadowRoot.append(style);
+      const scroller=$('model-dialog').shadowRoot.querySelector('.scroller');
+      scroller.addEventListener('scroll',()=>{
+        for(const select of document.querySelectorAll('.model-fields md-outlined-select')){
+          if(select.open)select.open=false;
+        }
+      },{passive:true});
       send('ready', {material: true});
       publishVideoBounds();
     });

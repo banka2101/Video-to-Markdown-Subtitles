@@ -3,6 +3,13 @@
  const $=id=>document.getElementById(id);
  const bridge=window.chrome.webview;
  let step=0, exported=false, switched=false;
+ function checkSettingsLayout(){
+  const boxes=['ui-language','model-select','backend-select'].map(id=>$(id).getBoundingClientRect());
+  boxes.forEach((box,i)=>{
+   if(box.width<=0 || Math.abs(box.width-boxes[0].width)>1 || (i && box.top-boxes[i-1].bottom<15))
+    throw Error('Settings fields overlap or have different widths');
+  });
+ }
  const report=detail=>bridge.postMessage({action:'testReport',detail});
  const fail=detail=>bridge.postMessage({action:'testFailure',detail});
  const advance=n=>{step=n;report('step '+n);};
@@ -12,11 +19,20 @@
    if(step===0&&data.hasCaptions){advance(1);if(data.playing)$('play').click();}
    else if(step===1&&!data.playing&&!data.modelBusy){advance(2);$('models').click();}
    else if(step===2&&data.modelDialog){advance(201);$('ui-language').value='en';$('ui-language').dispatchEvent(new Event('change'));}
-   else if(step===201&&data.language==='en'){
+   else if(step===201&&data.language==='en'){checkSettingsLayout();
     if(document.documentElement.lang!=='en'||!$('open').textContent.includes('Open video'))throw Error('English labels failed');
+    step=203;
+    const scroller=$('model-dialog').shadowRoot.querySelector('.scroller');
+    const select=$('model-select');
+    select.open=true;await select.updateComplete;
+    if(!select.open)throw Error('model menu did not open');
+    const moved=new Promise(resolve=>scroller.addEventListener('scroll',resolve,{once:true}));
+    scroller.scrollTop+=60;await moved;await select.updateComplete;
+    if(select.open)throw Error('model menu detached during scroll');
+    report('scroll dismisses anchored menu');scroller.scrollTop=0;
     advance(202);$('ui-language').value='zh-CN';$('ui-language').dispatchEvent(new Event('change'));
    }
-   else if(step===202&&data.language==='zh-CN'){if(!$('open').textContent.includes('打开视频'))throw Error('Chinese labels failed');report('language round trip passed');advance(21);$('model-dialog').shadowRoot.querySelector('dialog').click();}
+   else if(step===202&&data.language==='zh-CN'){checkSettingsLayout();if(!$('open').textContent.includes('打开视频'))throw Error('Chinese labels failed');report('language round trip passed');advance(21);$('model-dialog').shadowRoot.querySelector('dialog').click();}
    else if(step===21&&!data.modelDialog){report('Material scrim dismissal passed');advance(22);$('models').click();}
    else if(step===22&&data.modelDialog){
     if(!$('model-dialog').open)throw Error('model dialog failed to open');
