@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文
 
-一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。软件由本地 ASR 模型赋能。
+一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。软件由本地 ASR 模型赋能，附带自定义热词功能和 Cli 命令行模式，可供 Agent 调用软件。
 
 ![课听主界面](docs/images/home.png)
 
