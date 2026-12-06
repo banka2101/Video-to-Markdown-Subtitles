@@ -89,3 +89,12 @@ func TestRollingCaptionsRetainUntilOverflow(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestStoppedDesktopKeepsExportedSession(t *testing.T) {
+	w := window{desktopMode: true, desktopActive: true, desktopStop: make(chan struct{}), desktopOut: make(chan desktopResult, 1), desktopEntries: []caption{{Text: "系统声音转写"}}}
+	w.desktopOut <- desktopResult{finished: true}
+	w.tickDesktop()
+	if w.desktopActive || !w.desktopMode || len(w.captions()) != 1 {
+		t.Fatal("ended capture lost transcript or stayed recording")
+	}
+}

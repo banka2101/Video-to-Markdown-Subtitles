@@ -1,4 +1,11 @@
 const englishLabels = {
+"词表已删除":"Vocabulary deleted","热词用于帮助识别专业术语，例如洛必达法则、特征值。勾选相关词表，从下一段识别生效。":"Help recognize specialist terms such as eigenvalues. Enable a relevant vocabulary for subsequent segments.","热词是提前告诉语音模型的参考词汇，帮助它辨认容易听错的术语、人名和缩写。例如看微积分视频时启用「洛必达法则」，看线性代数时启用「特征值」。热词不能保证识别正确，请只勾选当前视频相关的词表。":"Hotwords give the recognizer vocabulary context for technical terms, names and abbreviations. For example, use calculus terms for a calculus lecture and eigenvalues for linear algebra. Choose relevant lists. Recognition can still make mistakes.",
+"热词":"Hotwords","自定义热词":"Custom vocabulary","新建词表":"New vocabulary","导入 TXT":"Import TXT","打开词表目录":"Open vocabulary folder","词表名称":"Vocabulary name","每行一个词":"One term per line","保存词表":"Save vocabulary","请输入词表名称":"Enter a vocabulary name","当前 Qwen GGUF 支持上下文热词提示":"The current Qwen GGUF model supports vocabulary context.","当前模型适配器未启用热词，可先编辑词表，切换 Qwen GGUF 后使用":"This adapter does not support hotwords. Edit vocabularies here and use them with Qwen GGUF.","勾选词表以合并启用。UTF-8 TXT，每行一个词。修改后从下一段识别生效，已生成字幕需重新转写。":"Check vocabularies to combine them. Use UTF-8 TXT, one term per line. Changes apply to the next segment. Existing captions require retranscription.","空行和 # 开头的注释会忽略，重复词会合并。启用词汇合计最多 128 个、1600 字符。":"Blank lines and # comments are ignored. Duplicate terms are merged. Enable up to 128 unique terms and 1,600 characters.","热词设置已保存，下一段识别生效；已生成的字幕保持原文":"Vocabulary saved. Applies to the next segment. Existing captions retain their text.",
+ "INT8 CPU · 约 240 MB · 中文短片实测通过":"INT8 CPU · 240 MB · Tested with Chinese audio",
+ "模型页面":"Model page",
+
+ "减小字幕字号":"Smaller captions","增大字幕字号":"Larger captions",
+ "字幕上置":"Top","字幕下置":"Bottom",
   "课听": "Keting",
   "本地语音字幕": "Local speech captions",
   "选择字幕来源": "Choose a caption source",

@@ -33,3 +33,15 @@ models/
 ## Gemma 4 音频（CPU / Vulkan GPU）
 
 使用 gemma-4-e2b 子目录，放入 gemma-4-E2B-it-Q4_0.gguf 和 mmproj-gemma-4-E2B-it-Q8_0.gguf。下载中心提供已验证的这组约 3.40 GB 权重。该模型通过音频对话模板执行原文转写，并关闭思考输出；Gemma 3、仅支持视觉的版本或缺少音频编码器的 GGUF 不等于可用的 ASR 模型。
+
+## 新增模型验证
+
+2026-12-06，以同一段 20 秒中文数学视频试跑，使用本机 Ryzen 7 7735H。单个样例仅用于验证接入与导出，未计算语料级 CER。
+
+| 模型 | 实测后端 | 模型加载加转写 | 结果 |
+| --- | --- | --- | --- |
+| SenseVoice Small INT8 | Sherpa ONNX CPU | 约 2.6 秒 | 两段 MD/SRT 导出成功，存在题号写法误差 |
+
+SenseVoice 使用 `models/sensevoice-small/model.int8.onnx` 与 `tokens.txt`，从 Hugging Face 的 hf-mirror 镜像下载并验证固定 SHA256。识别适配复用已有 Sherpa 组件。测试权重在验证后删除，当前自用 Qwen 权重保留。
+
+[SenseVoice 上游项目](https://github.com/FunAudioLLM/SenseVoice)

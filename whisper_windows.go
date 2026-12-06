@@ -36,3 +36,28 @@ func openWhisper(root string, spec modelSpec, backend string) (*recognizer, erro
 	deviceStatus.Store("CPU · Whisper ONNX")
 	return &recognizer{library: library, handle: handle, whisper: true}, nil
 }
+
+func openSenseVoice(root string, spec modelSpec, backend string) (*recognizer, error) {
+	if backend == "gpu" {
+		return nil, fmt.Errorf("SenseVoice INT8 适配器使用 CPU，请选择自动或 CPU")
+	}
+	library, err := loadDLL(filepath.Join(root, "runtime", "sherpa-onnx-c-api.dll"))
+	if err != nil {
+		return nil, err
+	}
+	relative, _ := filepath.Rel(root, spec.Folder)
+	config := SherpaOnnxOfflineRecognizerConfig{feat_config: SherpaOnnxFeatureConfig{sample_rate: sampleRate, feature_dim: 80}, decoding_method: cstr("greedy_search")}
+	config.model_config.num_threads = 4
+	config.model_config.provider = cstr("cpu")
+	config.model_config.tokens = cstr(filepath.Join(relative, "tokens.txt"))
+	config.model_config.sense_voice = SherpaOnnxOfflineSenseVoiceModelConfig{model: cstr(filepath.Join(relative, "model.int8.onnx")), language: cstr("zh"), use_itn: 1}
+	handle, _, _ := library.MustFindProc("SherpaOnnxCreateOfflineRecognizer").Call(uintptr(unsafe.Pointer(&config)))
+	runtime.KeepAlive(config)
+	if handle == 0 {
+		library.Release()
+		return nil, fmt.Errorf("SenseVoice 初始化失败")
+	}
+	engineState.Store(spec.Name)
+	deviceStatus.Store("CPU · SenseVoice ONNX")
+	return &recognizer{library: library, handle: handle}, nil
+}

@@ -240,6 +240,10 @@ func coText(object *comObject, slot int) string {
 }
 
 type webRequest struct {
+	Profile       string  `json:"profile"`
+	Text          string  `json:"text"`
+	Enabled       bool    `json:"enabled"`
+	Gains         [5]int  `json:"gains"`
 	Language      string  `json:"language"`
 	Action        string  `json:"action"`
 	Button        int     `json:"button"`
@@ -265,7 +269,7 @@ func (s *webShell) receive(_ uintptr, value uintptr) {
 	}
 	var req webRequest
 	payload := coText(args, 4) // get_WebMessageAsJson supports object-valued postMessage.
-	if len(payload) > 4096 || json.Unmarshal([]byte(payload), &req) != nil {
+	if len(payload) > 150000 || json.Unmarshal([]byte(payload), &req) != nil {
 		return
 	}
 	if s.owner.checkWeb && req.Action != "videoBounds" {
@@ -338,6 +342,41 @@ func (s *webShell) apply(req webRequest) {
 			fmt.Printf("Video decoder=%s; subtitle track=%s; visible subtitle=%s\n", w.player.property("hwdec-current"), w.player.property("sid"), w.player.property("sub-text"))
 			win(user, "PostMessageW", w.hwnd, 0x10, 0, 0)
 		}
+	case "testPlaybackKey":
+		if w.checkWeb && (req.Button == 32 || req.Button == 37 || req.Button == 39) {
+			win(user, "PostMessageW", w.hwnd, 0x100, uintptr(req.Button), 0)
+		}
+	case "testEndedDesktop":
+		if w.checkWeb {
+			w.desktopMode = true
+			w.desktopActive = true
+			w.desktopStop = make(chan struct{})
+			w.desktopOut = make(chan desktopResult, 1)
+			w.desktopOut <- desktopResult{finished: true}
+			w.tickDesktop()
+		}
+	case "testRightClick":
+		if w.checkWeb {
+			win(user, "PostMessageW", w.hwnd, 0x205, 0, uintptr(w.width-8)|uintptr(w.height-8)<<16)
+		}
+	case "playerMenu":
+		w.openPlayerMenu(req.X, req.Y)
+	case "closePlayerMenu":
+		if req.Detail == "dismiss" {
+			w.menuDismissUntil = time.Now().Add(350 * time.Millisecond)
+		}
+		w.closePlayerMenu()
+	case "playerOption":
+		w.applyPlayerOption(req)
+	case "menuBounds":
+		if w.playerMenu.Page != "" && req.Width > 0 && req.Height > 0 {
+			w.playerMenu.bounds = rect{req.X, req.Y, req.X + req.Width, req.Y + req.Height}
+			s.moveVideo()
+		}
+	case "testVideoClick":
+		if w.checkWeb {
+			win(user, "PostMessageW", w.hwnd, 0x202, 0, uintptr(w.width/2)|uintptr(w.height/2)<<16)
+		}
 	case "testReport":
 		if w.checkWeb {
 			fmt.Println("Interaction:", req.Detail)
@@ -384,8 +423,32 @@ func (s *webShell) apply(req webRequest) {
 		w.toggleFullscreen()
 	case "unload":
 		w.unloadMedia()
+	case "fontUp", "fontDown", "captionPosition":
+		if req.Action == "captionPosition" {
+			w.settings.VideoTop = !w.settings.VideoTop
+		} else if req.Action == "fontUp" {
+			w.settings.VideoSize = min(48, w.settings.VideoSize+2)
+		} else {
+			w.settings.VideoSize = max(16, w.settings.VideoSize-2)
+		}
+		w.lastMotion = time.Now()
+		w.subtitleDirty = true
+		_ = savePreferences(w.root, w.settings)
 	case "subtitleLayout":
 		w.changeSubtitleLayout(req.Layout)
+	case "showHotwords":
+		w.hotwordDialog = true
+		win(user, "ShowWindow", w.video, 0)
+	case "closeHotwords":
+		w.hotwordDialog = false
+	case "deleteHotwords":
+		w.deleteHotwords(req.Profile)
+	case "saveHotwords", "enableHotwords":
+		w.editHotwords(req)
+	case "openHotwords":
+		win(shell, "ShellExecuteW", w.hwnd, uintptr(unsafe.Pointer(wide("open"))), uintptr(unsafe.Pointer(wide(filepath.Join(w.root, "hotwords")))), 0, 0, 1)
+	case "importHotwords":
+		w.importHotwords()
 	case "showModels":
 		w.modelDialog = true
 		w.refreshModelCatalog()
@@ -407,7 +470,7 @@ func (s *webShell) apply(req webRequest) {
 	case "closeModels":
 		w.modelDialog = false
 	case "modelDialogClosed":
-		if !w.fastTranscribing() && !w.modelDialog && w.media != "" && !w.desktopMode {
+		if !w.fastTranscribing() && !w.modelDialog && !w.hotwordDialog && w.media != "" && !w.desktopMode {
 			win(user, "ShowWindow", w.video, 5)
 		}
 	case "uninstallModel":
@@ -455,6 +518,9 @@ func (s *webShell) apply(req webRequest) {
 			return
 		}
 		r := rect{min(w.width, req.X), min(w.height, req.Y), min(w.width, req.X+req.Width), min(w.height, req.Y+req.Height)}
+		if w.webVideo != r {
+			w.subtitleDirty = true
+		}
 		w.webVideo = r
 		w.controlHeight = max(0, min(w.scale(160), req.ControlHeight))
 		s.moveVideo()
@@ -497,8 +563,14 @@ func (s *webShell) moveVideo() {
 		radius = 0
 	}
 	region := win(gdi, "CreateRoundRectRgn", 0, 0, uintptr(width+1), uintptr(height+1), uintptr(2*radius), uintptr(2*radius))
-	if w.fullscreen && w.controlsVisible && w.settings.SubtitleLayout == "overlay" {
+	if w.fullscreen && w.controlsVisible && (w.settings.SubtitleLayout == "overlay" || w.settings.VideoTop) {
 		cut := win(gdi, "CreateRectRgn", 0, uintptr(max(0, w.height-w.controlHeight-r.top)), uintptr(width), uintptr(height))
+		win(gdi, "CombineRgn", region, region, cut, 4)
+		win(gdi, "DeleteObject", cut)
+	}
+	if m := w.playerMenu.bounds; w.fullscreen && m.right > m.left {
+		radius := uintptr(w.scale(36))
+		cut := win(gdi, "CreateRoundRectRgn", uintptr(m.left-r.left), uintptr(m.top-r.top), uintptr(m.right-r.left+1), uintptr(m.bottom-r.top+1), radius, radius)
 		win(gdi, "CombineRgn", region, region, cut, 4)
 		win(gdi, "DeleteObject", cut)
 	}
@@ -525,7 +597,7 @@ func (s *webShell) send() {
 		all = w.captions()
 	}
 	at := time.Duration(w.pos * float64(time.Second))
-	var current string
+	var current, display string
 	recent := make([]map[string]any, 0, 8)
 	first := max(len(all)-8, 0)
 	if !w.desktopMode && len(all) > 0 {
@@ -541,6 +613,12 @@ func (s *webShell) send() {
 		first = max(index-2, 0)
 		if index < len(all) && all[index].Start <= at && at <= all[index].End {
 			current = all[index].Text
+			for _, cue := range w.videoCues(all[index]) {
+				if cue.Start <= at && at < cue.End {
+					display = cue.Text
+					break
+				}
+			}
 		}
 	}
 	for _, entry := range all[first:min(first+8, len(all))] {
@@ -551,13 +629,14 @@ func (s *webShell) send() {
 		title = filepath.Base(w.media)
 	}
 	state := map[string]any{
-		"title": title, "status": w.status, "adapter": w.adapter, "desktop": w.desktopMode, "recording": w.desktopActive,
+		"playerMenu": w.playerMenu, "gains": w.gains, "title": title, "status": w.status, "adapter": w.adapter, "desktop": w.desktopMode, "recording": w.desktopActive,
 		"fast": w.fastTranscribing(), "segmentsDone": len(w.entries), "segmentsTotal": int(math.Ceil(w.length / chunkSeconds)), "fileNumber": w.queueIndex + 1, "fileCount": len(w.queue),
-		"batch": w.batch, "hasCaptions": len(all) > 0, "captions": recent, "caption": current, "pos": w.pos, "length": w.length,
+		"batch": w.batch, "hasCaptions": len(all) > 0, "captions": recent, "caption": current, "displayCaption": display, "videoSize": w.settings.VideoSize, "videoTop": w.settings.VideoTop, "pos": w.pos, "length": w.length,
 		"queue":          len(w.queue) > 0,
 		"fullscreen":     w.fullscreen,
 		"engine":         engineDescription(),
 		"downloadOffers": downloadOffers, "download": downloadSnapshot(),
+		"hotwordDialog": w.hotwordDialog, "hotwordProfiles": hotwordProfiles(w.root, w.settings), "hotwordSupported": selectedHotwordsSupported(w.root),
 		"models": w.catalog, "selectedModel": w.settings.Model, "modelDialog": w.modelDialog,
 		"backend": w.settings.Backend, "deviceStatus": deviceDescription(),
 		"modelBusy": w.modelInUse(),

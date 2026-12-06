@@ -19,7 +19,7 @@ type fixtureTransport func(*http.Request) (*http.Response, error)
 func (f fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestBackgroundDownloadResumesVerifiesAndInstalls(t *testing.T) {
 	root := t.TempDir()
-	offer := downloadOffers[1]
+	offer, _ := findOffer("qwen06")
 	previous := downloadSnapshot()
 	defer updateDownload(func(s *downloadState) { *s = previous })
 	original := downloadHTTP

@@ -32,6 +32,9 @@ func openRecognizer(root string) (*recognizer, error) {
 	if os.Getenv("QWENSUBTITLE_FORCE_CPU") == "1" {
 		backend = "cpu"
 	}
+	if spec.Engine == "sensevoice" {
+		return openSenseVoice(root, spec, backend)
+	}
 	if spec.Engine == "whisper" {
 		return openWhisper(root, spec, backend)
 	}

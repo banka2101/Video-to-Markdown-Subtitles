@@ -20,7 +20,8 @@
       <div><h1>课听</h1><p>本地语音字幕</p></div>
     </div>
     <div class="open-actions" aria-label="选择字幕来源">
-	  <md-outlined-button id="models" aria-label="模型与设置"><i slot="icon" aria-hidden="true">graphic_eq</i>模型</md-outlined-button>
+	  <md-outlined-button id="hotwords" title="热词用于帮助识别专业术语，例如洛必达法则、特征值。勾选相关词表，从下一段识别生效。">热词</md-outlined-button>
+ <md-outlined-button id="models" aria-label="模型与设置"><i slot="icon" aria-hidden="true">graphic_eq</i>模型</md-outlined-button>
       <md-filled-tonal-button id="folder" title="将文件夹当前层所有视频逐个极速转写为独立 MD，无需播放">文件夹所有视频 → MD</md-filled-tonal-button>
       <md-filled-tonal-button id="desktop" data-action="102"><i slot="icon" aria-hidden="true">graphic_eq</i><span>系统声音</span></md-filled-tonal-button>
       <md-filled-button id="open" data-action="101"><i slot="icon" aria-hidden="true">folder_open</i>打开视频</md-filled-button>
@@ -46,6 +47,11 @@
         <div class="timeline">
           <md-slider id="position" min="0" max="1" step="0.1" value="0" disabled aria-label="播放进度"></md-slider>
           <span id="clock">00:00:00 / 00:00:00</span>
+          <div class="caption-tools">
+            <md-outlined-button id="fontDown" aria-label="减小字幕字号">A−</md-outlined-button>
+            <md-outlined-button id="fontUp" aria-label="增大字幕字号">A+</md-outlined-button>
+            <md-outlined-button id="captionPosition">字幕下置</md-outlined-button>
+          </div>
           <md-outlined-button id="fullscreen" disabled>全屏</md-outlined-button>
 		  <md-outlined-button id="subtitle-layout" disabled>画面内字幕</md-outlined-button>
         </div>
@@ -86,6 +92,7 @@
       </div>
     </section>
   </main>
+  <section id="player-menu" hidden tabindex="-1"></section>
   <footer><span id="status" role="status">选择本地视频</span><span id="adapter" title=""></span></footer>
   <md-dialog id="model-dialog" aria-label="模型与字幕">
     <div slot="headline" id="model-dialog-title">模型与字幕</div><div slot="content" class="model-dialog-content">
@@ -111,8 +118,28 @@
     </div>
     <p class="dialog-note">每个模型放在 models 的独立子目录。已适配 Qwen3-ASR、Whisper ONNX、Gemma 4 音频模型。Qwen/Gemma 可用 CPU 或 Vulkan GPU；当前 Whisper 适配器使用 CPU。具体文件见模型目录说明。</p>
 
-    <section class="model-downloads" aria-label="模型下载"><h3>模型下载</h3><p class="dialog-note">后台从魔搭下载并校验，完成后即可选择。下面列出的模型均有对应适配器；模型大小和准确率不同，默认仍为 Qwen 1.7B。</p><div id="download-task" hidden><p id="download-label" role="status"></p><progress id="download-progress" max="1" value="0"></progress><md-outlined-button id="cancel-download">取消下载</md-outlined-button></div><div id="download-offers"></div></section>
+    <section class="model-downloads" aria-label="模型下载"><h3>模型下载</h3><p class="dialog-note">后台从模型页面指定的来源下载并校验，完成后即可选择。下面列出的模型均有对应适配器；模型大小和准确率不同，默认仍为 Qwen 1.7B。</p><div id="download-task" hidden><p id="download-label" role="status"></p><progress id="download-progress" max="1" value="0"></progress><md-outlined-button id="cancel-download">取消下载</md-outlined-button></div><div id="download-offers"></div></section>
     </div><div slot="actions"><md-filled-button id="models-done">完成</md-filled-button></div>
+  </md-dialog>
+  <md-dialog id="hotword-dialog" aria-label="自定义热词">
+    <div slot="headline">自定义热词</div>
+    <div slot="content">
+      <p class="dialog-note">热词是提前告诉语音模型的参考词汇，帮助它辨认容易听错的术语、人名和缩写。例如看微积分视频时启用「洛必达法则」，看线性代数时启用「特征值」。热词不能保证识别正确，请只勾选当前视频相关的词表。</p>
+      <p id="hotword-support" role="status"></p>
+      <p class="dialog-note">勾选词表以合并启用。UTF-8 TXT，每行一个词。修改后从下一段识别生效，已生成字幕需重新转写。</p>
+      <div id="hotword-list"></div>
+      <div class="dialog-row">
+        <md-filled-tonal-button id="new-hotwords">新建词表</md-filled-tonal-button>
+        <md-outlined-button id="import-hotwords">导入 TXT</md-outlined-button>
+        <md-outlined-button id="folder-hotwords">打开词表目录</md-outlined-button>
+      </div>
+      <md-outlined-text-field id="hotword-name" label="词表名称" maxlength="64"></md-outlined-text-field>
+      <md-outlined-text-field id="hotword-text" type="textarea" rows="8" label="每行一个词" maxlength="20000"></md-outlined-text-field>
+      <md-filled-tonal-button id="save-hotwords">保存词表</md-filled-tonal-button>
+      <p class="dialog-note">空行和 # 开头的注释会忽略，重复词会合并。启用词汇合计最多 128 个、1600 字符。</p>
+      <p id="hotword-status" role="status"></p>
+    </div>
+    <div slot="actions"><md-filled-button id="hotwords-done">完成</md-filled-button></div>
   </md-dialog>
   <script>@@APP@@</script>
 </body>

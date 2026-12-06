@@ -98,6 +98,10 @@ type chunkResult struct {
 }
 
 type window struct {
+	menuDismissUntil                                            time.Time
+	hotwordDialog                                               bool
+	playerMenu                                                  playbackMenu
+	gains                                                       [5]int
 	root                                                        string
 	hwnd, video, overlay                                        uintptr
 	fonts                                                       map[int]uintptr
@@ -204,7 +208,7 @@ func runWindow(root, initial string, checkWeb bool) error {
 	}
 	win(user, "SendMessageW", w.hwnd, 0x80, 1, iconBig)
 	win(user, "SendMessageW", w.hwnd, 0x80, 0, iconSmall)
-	w.video = createControl("STATIC", "", 0x40000000|0x04000000, 0, 0, 0, 1, 1, w.hwnd, 0)
+	w.video = createControl("STATIC", "", 0x40000000|0x04000000|0x08000000, 0, 0, 0, 1, 1, w.hwnd, 0)
 	stopAgent := w.startAgentServer()
 	defer stopAgent()
 	win(shell, "DragAcceptFiles", w.hwnd, 1)
@@ -234,7 +238,20 @@ func runWindow(root, initial string, checkWeb bool) error {
 		if result <= 0 {
 			break
 		}
+		if msg.msg == 0x100 && msg.hwnd == w.hwnd && w.fullscreen && w.playerMenu.Page == "" && !w.fastTranscribing() {
+			action := map[uintptr]int{32: playID, 37: backID, 39: forwardID}[msg.wParam]
+			if action != 0 {
+				if msg.wParam != 32 || msg.lParam&(1<<30) == 0 {
+					w.action(action)
+				}
+				continue
+			}
+		}
 		if msg.msg == 0x100 && msg.wParam == 27 && w.fullscreen {
+			if w.playerMenu.Page != "" {
+				w.closePlayerMenu()
+				continue
+			}
 			w.toggleFullscreen()
 			continue
 		}
@@ -267,6 +284,28 @@ func (w *window) scale(n int32) int32 { return n * w.dpi / 96 }
 func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	w := app
 	switch msg {
+	case 0x201: // A new press can play even just after dismissing the menu.
+		w.menuDismissUntil = time.Time{}
+	case 0x205: // WM_RBUTTONUP over the native video surface.
+		if w.fullscreen {
+			w.openPlayerMenu(int32(int16(lp)), int32(int16(lp>>16)))
+			return 0
+		}
+	case 0x202: // The disabled video host routes clicks to its parent.
+		if time.Now().Before(w.menuDismissUntil) {
+			return 0
+		}
+		if w.playerMenu.Page != "" {
+			w.closePlayerMenu()
+			return 0
+		}
+		x, y := int32(int16(lp)), int32(int16(lp>>16))
+		b := w.webVideo
+		if w.player != nil && !w.modelDialog && !w.desktopMode && !w.loadPending && x >= b.left && x < b.right && y >= b.top && y < b.bottom {
+			w.action(playID)
+			w.lastMotion = time.Now()
+			return 0
+		}
 	case 0x0005: // WM_SIZE
 		if w.hwnd != 0 {
 			w.resize()
@@ -395,6 +434,7 @@ func (w *window) open(path string) {
 			return
 		}
 	}
+	w.closePlayerMenu()
 	w.player.events()
 	if err := w.player.cmd("loadfile", path, "replace"); err != nil {
 		w.status = err.Error()
@@ -419,6 +459,8 @@ func (w *window) open(path string) {
 	w.entries = make(map[int]caption)
 	w.player.cmd("set", "pause", "yes")
 	w.player.cmd("set", "speed", "1.0")
+	w.player.cmd("set", "video-rotate", "0")
+	w.player.cmd("set", "panscan", "0")
 	visible := "yes"
 	if w.settings.SubtitleLayout == "separate" {
 		visible = "no"
@@ -442,7 +484,7 @@ func (w *window) syncFastView(wasFast bool) {
 		win(user, "ShowWindow", w.video, 0)
 		return
 	}
-	if !w.modelDialog && w.media != "" && !w.desktopMode {
+	if !w.modelDialog && !w.hotwordDialog && w.media != "" && !w.desktopMode {
 		win(user, "ShowWindow", w.video, 5)
 	}
 }

@@ -11,6 +11,7 @@ docs=['README.md','README.en.md','AGENT_CLI.md','MODELS.md','Prepare-Model.ps1',
 release_zip=out/'VideoToMarkdown-windows-x64.zip'
 with zipfile.ZipFile(release_zip,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as archive:
     archive.write(binary,'VideoToMarkdown.exe')
+    for file in sorted((root/'hotwords').glob('*.txt')): archive.write(file,file.relative_to(root).as_posix())
     for name in docs: archive.write(root/name,name)
     archive.write(root/'MODELS.md','models/README.md')
     for img in sorted((root/'docs'/'images').glob('*.png')): archive.write(img,img.relative_to(root).as_posix())
@@ -21,7 +22,7 @@ with zipfile.ZipFile(release_zip,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as ar
     assert 'VideoToMarkdown.exe' in names and not any(name.startswith(('.runtime/','exports/')) or name.endswith(('.gguf','.onnx','.mp4','.part')) for name in names)
 source_zip=out/'VideoToMarkdown-source.zip'
 with zipfile.ZipFile(source_zip,'w',zipfile.ZIP_DEFLATED) as archive:
-    files=list(root.glob('*.go'))+[root/name for name in ['go.mod','.gitignore','build.ps1','package_release.py','make_icon.py','gen_abi.py','app_windows_amd64.syso',*docs]]
+    files=list((root/'hotwords').glob('*.txt'))+list(root.glob('*.go'))+[root/name for name in ['go.mod','.gitignore','build.ps1','package_release.py','make_icon.py','gen_abi.py','app_windows_amd64.syso',*docs]]
     files+=list((root/'docs'/'images').glob('*.png'))+list((root/'web').rglob('*'))+list((root/'portable'/'licenses').rglob('*'))
     for file in sorted(set(files)):
         if not file.is_file(): continue

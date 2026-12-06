@@ -20,7 +20,9 @@ func (w *window) toggleFullscreen() {
 	if w.media == "" || w.desktopMode {
 		return
 	}
+	w.closePlayerMenu()
 	w.fullscreen = !w.fullscreen
+	w.subtitleDirty = true
 	w.controlsVisible = true
 	w.lastMotion = time.Now()
 	if w.fullscreen {

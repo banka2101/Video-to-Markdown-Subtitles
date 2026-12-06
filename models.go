@@ -48,6 +48,14 @@ func scanModels(root string) []modelSpec {
 			result = append(result, spec)
 			continue
 		}
+		if strings.HasPrefix(dir.Name(), "sensevoice") && completeFiles(folder, "model.int8.onnx", "tokens.txt") {
+			spec.Engine = "sensevoice"
+			spec.Name = "SenseVoice Small · INT8 CPU"
+			spec.Model = filepath.Join(folder, "model.int8.onnx")
+			spec.Tokens = "tokens.txt"
+			result = append(result, spec)
+			continue
+		}
 		small := strings.Contains(strings.ToLower(dir.Name()), "0.6")
 		label := "1.7B"
 		if small {
@@ -163,6 +171,9 @@ func currentModel(root string) (modelSpec, error) {
 }
 
 type preferences struct {
+	Hotwords       string   `json:"enabledHotwordProfiles,omitempty"`
+	VideoSize      int      `json:"videoFontSize"`
+	VideoTop       bool     `json:"videoCaptionsTop"`
 	Language       string   `json:"language,omitempty"`
 	Model          string   `json:"model"`
 	Backend        string   `json:"backend"`
@@ -175,6 +186,10 @@ func loadPreferences(root string) preferences {
 	p := preferences{FontSize: 28, SubtitleLayout: "overlay", Backend: "auto"}
 	raw, _ := os.ReadFile(filepath.Join(root, "settings.json"))
 	_ = json.Unmarshal(raw, &p)
+	if p.VideoSize == 0 {
+		p.VideoSize = 28
+	}
+	p.VideoSize = max(16, min(48, p.VideoSize))
 	p.FontSize = max(16, min(56, p.FontSize))
 	if p.SubtitleLayout != "separate" {
 		p.SubtitleLayout = "overlay"

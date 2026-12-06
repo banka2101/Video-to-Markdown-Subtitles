@@ -21,7 +21,7 @@ A useful prompt for an AI tutor is *“Find the timestamp where the lecturer int
 
 ## Watch with captions
 
-The built-in player supports fullscreen playback, captions over the video, a separate caption area, and a clickable transcript. Select a segment to seek to it. Export Markdown for reading or SRT for use in a video player.
+In fullscreen, Space toggles playback and Left/Right seek backward/forward 10 seconds. The context menu includes rotation, zoom to fill, properties and a five-band audio equalizer. A click outside the menu only dismisses it. The built-in player supports fullscreen playback, captions over the video, a separate caption area, and a clickable transcript. Select a segment to seek to it. Export Markdown for reading or SRT for use in a video player.
 
 ![Built-in player and transcript](docs/images/player.png)
 
@@ -38,6 +38,7 @@ The mathematics footage in the screenshots is from the Douyin creator **一数**
 | Qwen3-ASR 0.6B / 1.7B | Yes | Yes |
 | OpenAI Whisper Tiny / large-v3-turbo | Yes | CPU adapter only |
 | Google Gemma 4 E2B with audio support | Yes | Yes |
+| SenseVoice Small INT8 | Yes | CPU adapter |
 
 Automatic device selection prefers a compatible Vulkan GPU. You can also select the model size and device independently. The English setting changes the interface language. Captions and exports retain the recognized speech.
 
@@ -56,3 +57,9 @@ For automation, run `VideoToMarkdown.exe --cli help` for the JSON command interf
 On Windows x64 with Go 1.23 or later, run `./build.ps1 -RuntimeDir "path/to/extracted/runtime"` from the source directory. The output is under `dist/portable/`.
 
 The project's own code is released under the [MIT License](LICENSE). Bundled libraries, fonts and downloadable models retain their respective licenses. See the [upstream components](README.md#组件来源).
+
+## Custom vocabulary
+
+Open **Hotwords** to enable multiple vocabulary files, edit or delete a profile, or import a TXT file. Deleted example vocabularies stay deleted after restart. Calculus, linear algebra and computer graphics examples ship disabled. Files live in hotwords/ next to the executable. Use UTF-8 TXT with one term per line. Blank lines and # comments are ignored. Enabled terms are deduplicated, with a combined limit of 128 terms and 1,600 characters.
+
+Qwen3-ASR GGUF uses these terms as recognition context on CPU and GPU. Changes affect the next segment. Retranscribe existing captions to apply a new vocabulary. Other adapters display an unsupported notice.

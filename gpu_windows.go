@@ -31,6 +31,7 @@ type gpuRuntime struct {
 	done       chan error
 	log        *os.File
 	job        uintptr
+	root       string
 	family     string
 }
 
@@ -89,7 +90,12 @@ func getGPU(root string, useGPU bool, device string) (*gpuRuntime, error) {
 	r := &gpuRuntime{url: fmt.Sprintf("http://127.0.0.1:%d", port), token: hex.EncodeToString(token), client: &http.Client{Timeout: 90 * time.Second}, done: make(chan error, 1), log: log}
 	executable := filepath.Join(root, "runtime", "gpu", "llama-server.exe")
 	r.family = spec.Family
-	args := []string{"-m", model, "--mmproj", projector, "--host", "127.0.0.1", "--port", fmt.Sprint(port), "--api-key", r.token, "-c", "2048", "-np", "1", "--jinja", "--no-webui", "-lv", "4"}
+	r.root = root
+	contextSize := "2048"
+	if spec.Family == "qwen3-asr" {
+		contextSize = "4096"
+	}
+	args := []string{"-m", model, "--mmproj", projector, "--host", "127.0.0.1", "--port", fmt.Sprint(port), "--api-key", r.token, "-c", contextSize, "-np", "1", "--jinja", "--no-webui", "-lv", "4"}
 	if useGPU {
 		args = append(args, "-ngl", "99", "--device", device, "--mmproj-device", device)
 	} else {
@@ -252,7 +258,15 @@ func (r *gpuRuntime) transcribe(samples []float32) (string, error) {
 
 func (r *gpuRuntime) request(wav []byte) (string, error) {
 	content := []any{map[string]any{"type": "input_audio", "input_audio": map[string]any{"data": base64.StdEncoding.EncodeToString(wav), "format": "wav"}}}
-	messages := []any{map[string]any{"role": "system", "content": ""}, map[string]any{"role": "user", "content": content}}
+	context := ""
+	if r.family == "qwen3-asr" {
+		var err error
+		context, err = hotwordPrompt(r.root, loadPreferences(r.root))
+		if err != nil {
+			return "", err
+		}
+	}
+	messages := []any{map[string]any{"role": "system", "content": context}, map[string]any{"role": "user", "content": content}}
 	if r.family == "gemma" {
 		content = append(content, map[string]any{"type": "text", "text": "请把这段音频逐字转写为简体中文。只输出听到的原文，不解释，不总结，不翻译，不补充音频中没有的内容。"})
 		messages = []any{map[string]any{"role": "user", "content": content}}

@@ -27,6 +27,7 @@ var downloadOffers = []downloadOffer{
 	{"whisper-tiny", "OpenAI Whisper Tiny", "pengzhendong/sherpa-onnx-whisper-tiny", "whisper-tiny", "已适配 · INT8 CPU · 约 104 MB · 中文准确率较低，建议优先 Qwen", "", true},
 	{"whisper", "OpenAI Whisper large-v3-turbo", "pengzhendong/sherpa-onnx-whisper-turbo", "whisper-turbo", "已实测中文转写 · INT8 CPU · 约 1.04 GB；GPU 请优先选择 Qwen/Gemma", "", true},
 	{"gemma", "Google Gemma 4 E2B", "ggml-org/gemma-4-E2B-it-GGUF", "gemma-4-e2b", "已实测中文转写 · Q4 + Q8 编码器 · 约 3.40 GB · 首次推理较慢", "", true},
+	{"sensevoice", "SenseVoice Small", "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17", "sensevoice-small", "INT8 CPU · 约 240 MB · 中文短片实测通过", "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17", true},
 }
 
 type modelFile struct {
@@ -76,7 +77,7 @@ func findOffer(id string) (downloadOffer, bool) {
 }
 func startDownload(root, id string) error {
 	offer, ok := findOffer(id)
-	if !ok || offer.Repo == "" {
+	if !ok || offer.Repo == "" || !offer.Supported {
 		return fmt.Errorf("没有可用的离线下载地址")
 	}
 	downloads.Lock()
@@ -106,6 +107,12 @@ func startDownload(root, id string) error {
 	return nil
 }
 func modelManifest(ctx context.Context, offer downloadOffer) ([]modelFile, error) {
+	if offer.ID == "sensevoice" {
+		return []modelFile{
+			{"model.int8.onnx", "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51", 239233841},
+			{"tokens.txt", "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc", 315894}}, nil
+	}
+
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://modelscope.cn/api/v1/models/"+offer.Repo+"/repo/files?Recursive=true&Revision=master", nil)
 	response, err := downloadHTTP.Do(req)
 	if err != nil {
@@ -246,7 +253,7 @@ func fetchModel(ctx context.Context, root string, offer downloadOffer) error {
 				}
 				offset = 0
 			}
-			req, _ := http.NewRequestWithContext(ctx, "GET", "https://modelscope.cn/api/v1/models/"+offer.Repo+"/repo?Revision=master&FilePath="+url.QueryEscape(file.Name), nil)
+			req, _ := http.NewRequestWithContext(ctx, "GET", downloadFileURL(offer, file.Name), nil)
 			if offset > 0 {
 				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
 			}
@@ -331,4 +338,12 @@ func (r *downloadReader) Read(p []byte) (int, error) {
 	r.base += int64(n)
 	updateDownload(func(s *downloadState) { s.Done = r.base })
 	return n, err
+}
+
+func downloadFileURL(offer downloadOffer, name string) string {
+	if offer.ID == "sensevoice" {
+		repo := offer.Repo
+		return "https://hf-mirror.com/" + repo + "/resolve/main/" + name + "?download=true"
+	}
+	return "https://modelscope.cn/api/v1/models/" + offer.Repo + "/repo?Revision=master&FilePath=" + url.QueryEscape(name)
 }

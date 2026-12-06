@@ -16,6 +16,9 @@ type preparedModel struct {
 
 func (w *window) initModels() {
 	w.settings = loadPreferences(w.root)
+	if err := initHotwords(w.root); err != nil {
+		w.status = err.Error()
+	}
 	selectedBackend.Store(w.settings.Backend)
 	w.catalog = scanModels(w.root)
 	if len(w.catalog) == 0 {
@@ -175,6 +178,7 @@ func (w *window) changeSubtitleLayout(value string) {
 		return
 	}
 	w.settings.SubtitleLayout = value
+	w.subtitleDirty = true
 	_ = savePreferences(w.root, w.settings)
 	if w.player != nil {
 		visible := "yes"
@@ -263,6 +267,8 @@ func removeModelFiles(root string, s modelSpec) error {
 	switch s.Engine {
 	case "gguf":
 		names = []string{filepath.Base(s.Model), filepath.Base(s.Projector)}
+	case "sensevoice":
+		names = []string{"model.int8.onnx", "tokens.txt"}
 	case "whisper":
 		names = []string{s.Encoder, s.Decoder, s.Tokens}
 	case "onnx":
