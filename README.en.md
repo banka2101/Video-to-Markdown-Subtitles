@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-Keting is a portable Windows x64 app for turning Chinese video audio into timestamped Markdown and displaying live captions over other applications. Use it with a recorded lecture, a public course, or a Bilibili exam review. A transcript lets you ask an AI tutor about a particular argument or exercise and jump back to the original explanation without replaying the whole lecture at double speed.
+Keting is a portable Windows x64 app for turning Chinese video audio into timestamped Markdown and displaying live captions over other applications. Use it with a recorded lecture, a public course, or a Bilibili exam review. A transcript lets you ask an AI tutor about a particular argument or exercise and jump back to the original explanation without replaying the whole lecture at double speed. A piece of software powered by a local ASR model, featuring a custom hotword function and a CLI command-line mode, and can be called by an Agent.
 
 ![Keting home screen](docs/images/home.png)
 
