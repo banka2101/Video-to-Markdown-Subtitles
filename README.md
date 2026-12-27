@@ -34,7 +34,7 @@
 
 | 模型 | CPU | Vulkan GPU | 说明 |
 | --- | --- | --- | --- |
-| DeepSeek ASR（内置云端） | 免本地算力 | 免本地算力 | 按音频秒数计费，自动识别 21 种语言，支持并发极速转写与低延迟系统实时字幕 |
+| DeepSeek ASR（内置云端） | 免本地算力 | 免本地算力 | 按音频秒数计费，需自备 DeepSeek API key |
 | Qwen3-ASR 0.6B / 1.7B | 支持 | 支持 | 本地离线，支持自定义热词 |
 | OpenAI Whisper Tiny / large-v3-turbo | 支持 | 当前适配器使用 CPU | 本地离线 |
 | Google Gemma 4 E2B 音频模型 | 支持 | 支持 | 本地离线 |
