@@ -24,7 +24,7 @@ VideoToMarkdown.exe --cli batch "E:\视频" --model 1.7B --backend auto --format
 
 - `models` 返回完整模型目录、模型 ID、当前设置。`devices` 返回实际 Vulkan 设备和 CPU 能力；DXGI 列表只是硬件清单。
 - `transcribe` 处理一个音视频；`batch` 按文件名自然顺序处理文件夹当前层所有视频，复用同一模型，不播放视频。输出写入本便携目录的 `exports`。
-- `--model` 可用 `0.6B`、`1.7B`，或 `models` 返回的完整 ID。未指定时沿用便携设置，默认 1.7B。
+- `--model` 可用 `0.6B`、`1.7B`、`deepseek` / `deepseek-asr`，或 `models` 返回的完整 ID。未指定时沿用便携设置，默认 1.7B。使用 `deepseek-asr` 时读取便携目录 `settings.json` 中的 `deepseekApiKey` 或 `DEEPSEEK_API_KEY` 环境变量（`--cli models` 会自动脱敏展示）。
 - `--backend auto|gpu|cpu` 与模型规格独立。自动优先 Vulkan，GPU 初始化失败时明确返回 CPU 回退原因；强制 GPU 失败则报错。CPU 模式关闭文本模型、音频编码器和 KV 的 GPU 卸载。
 - `--format md|srt|both`，默认 both。无语音时成功返回说明，不制造空字幕文件。
 - `--max-seconds N` 可限制处理每个文件开头的秒数，适合 agent 先验证一小段。

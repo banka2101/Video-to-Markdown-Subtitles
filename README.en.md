@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-Keting is a portable Windows x64 app for turning Chinese video audio into timestamped Markdown and displaying live captions over other applications. Use it with a recorded lecture, a public course, or a Bilibili exam review. A transcript lets you ask an AI tutor about a particular argument or exercise and jump back to the original explanation without replaying the whole lecture at double speed. A piece of software powered by a local ASR model, featuring a custom hotword function and a CLI command-line mode, and can be called by an Agent.
+Keting is a portable Windows x64 app for turning Chinese video audio into timestamped Markdown and displaying live captions over other applications. Use it with a recorded lecture, a public course, or a Bilibili exam review. A transcript lets you ask an AI tutor about a particular argument or exercise and jump back to the original explanation without replaying the whole lecture at double speed. Powered by local offline ASR models as well as built-in pay-as-you-go **DeepSeek Cloud ASR** (zero local model downloads or GPU/CPU inference needed), featuring custom hotwords and an Agent CLI mode.
 
 ![Keting home screen](docs/images/home.png)
 
@@ -10,7 +10,7 @@ Keting is a portable Windows x64 app for turning Chinese video audio into timest
 
 1. Download the Windows portable ZIP from [GitHub Releases](https://github.com/banka2101/Video-to-Markdown-Subtitles/releases/latest) or [Gitee Releases](https://gitee.com/banka2101/Video-to-Markdown-Subtitles/releases). On Gitee, extract **both A and B** into the same folder.
 2. Run **VideoToMarkdown.exe** from the extracted folder. To switch the interface to English, click **模型** at the top, then select **English** under **界面语言 / Language**. Your choice is saved in the portable folder.
-3. In **Models**, download a speech model from ModelScope. Start with Qwen3-ASR 1.7B on a compatible GPU, or Qwen3-ASR 0.6B on CPU. Once the weights are installed, transcription runs locally.
+3. In **Models**, either select built-in **DeepSeek ASR (Cloud)** and save your API key (no local model download or GPU/CPU inference required — ideal for laptops), or download a local offline model from ModelScope (Qwen3-ASR 1.7B on GPU, or 0.6B on CPU).
 4. Choose **Open video → Fast transcription**. When it finishes, choose **Open output folder** to find your Markdown document. **Folder to Markdown** processes each supported video directly inside a folder and saves a separate document for each one.
 
 ![Transcription progress and stop control](docs/images/fast.png)
@@ -35,6 +35,7 @@ The mathematics footage in the screenshots is from the Douyin creator **一数**
 
 | Speech model | CPU | Vulkan GPU |
 | --- | --- | --- |
+| DeepSeek ASR (Built-in Cloud API) | Cloud (no local compute) | Cloud (no local compute) |
 | Qwen3-ASR 0.6B / 1.7B | Yes | Yes |
 | OpenAI Whisper Tiny / large-v3-turbo | Yes | CPU adapter only |
 | Google Gemma 4 E2B with audio support | Yes | Yes |

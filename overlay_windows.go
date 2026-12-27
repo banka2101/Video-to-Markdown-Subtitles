@@ -21,7 +21,7 @@ func (w *window) startDesktop() {
 	w.roll = captionRoll{}
 	w.overlayRenderKey = ""
 	w.desktopStop = make(chan struct{})
-	w.desktopOut = make(chan desktopResult, 12)
+	w.desktopOut = make(chan desktopResult, 64)
 	w.media = "系统声音 " + time.Now().Format("2006-01-02 15-04-05") + ".wav"
 	w.status = "正在连接默认声音输出…"
 	width := w.scale(700)
@@ -59,40 +59,50 @@ func (w *window) tickDesktop() {
 	}
 	if w.desktopPending && !w.busy && !w.preparing {
 		w.desktopPending = false
-		go transcribeDesktop(w.root, w.model, w.desktopStop, w.desktopOut)
+		notify := func() {
+			if w.hwnd != 0 {
+				win(user, "PostMessageW", w.hwnd, 0x8004, 0, 0)
+			}
+		}
+		go transcribeDesktopNotify(w.root, w.model, w.desktopStop, w.desktopOut, notify)
 		if !w.desktopStopping {
 			w.status = "正在准备系统字幕…"
 		}
 	}
-	select {
-	case result := <-w.desktopOut:
-		if result.finished {
-			if !w.desktopStopping {
-				close(w.desktopStop)
+	updated := false
+	for {
+		select {
+		case result := <-w.desktopOut:
+			if result.finished {
+				if !w.desktopStopping {
+					close(w.desktopStop)
+				}
+				w.desktopActive, w.desktopStopping = false, false
+				w.status = "系统字幕已停止，可以导出"
+				if result.err != nil {
+					w.status = result.err.Error()
+				}
+				if w.overlay != 0 {
+					win(user, "DestroyWindow", w.overlay)
+				}
+				return
 			}
-			w.desktopActive, w.desktopStopping = false, false
-			w.status = "系统字幕已停止，可以导出"
-			if result.err != nil {
-				w.status = result.err.Error()
+			if result.partial {
+				w.desktopDraft = result.entry.Text
+			} else {
+				w.desktopDraft = ""
+				if result.entry.Text != "" {
+					w.desktopEntries = append(w.desktopEntries, result.entry)
+				}
 			}
-			if w.overlay != 0 {
-				win(user, "DestroyWindow", w.overlay)
-			}
-			return
+			updated = true
+		default:
+			goto drained
 		}
-		if result.partial {
-			w.desktopDraft = result.entry.Text
-		} else {
-			w.desktopDraft = ""
-			if result.entry.Text != "" {
-				w.desktopEntries = append(w.desktopEntries, result.entry)
-			}
-		}
-
-		if w.overlay != 0 {
-			win(user, "InvalidateRect", w.overlay, 0, 0)
-		}
-	default:
+	}
+drained:
+	if updated && w.overlay != 0 {
+		w.paintOverlay()
 	}
 	if w.desktopActive && !w.desktopStopping {
 		w.status = "系统声音 · " + engineDescription()

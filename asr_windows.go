@@ -17,6 +17,7 @@ type recognizer struct {
 	library *syscall.DLL
 	handle  uintptr
 	gpu     *gpuRuntime
+	cloud   *deepseekRuntime
 	whisper bool
 }
 
@@ -24,6 +25,9 @@ func openRecognizer(root string) (*recognizer, error) {
 	spec, err := currentModel(root)
 	if err != nil {
 		return nil, err
+	}
+	if spec.Engine == "deepseek" {
+		return openDeepSeek(root)
 	}
 	backend := "auto"
 	if value := selectedBackend.Load(); value != nil {
@@ -105,16 +109,38 @@ func openRecognizer(root string) (*recognizer, error) {
 }
 
 func (r *recognizer) close() {
+	if r.cloud != nil {
+		r.cloud.close()
+		return
+	}
 	if r.gpu != nil {
+		return
+	}
+	if r.library == nil {
 		return
 	}
 	r.library.MustFindProc("SherpaOnnxDestroyOfflineRecognizer").Call(r.handle)
 	_ = r.library.Release()
 }
 
+func (r *recognizer) transcribeContext(ctx context.Context, samples []float32) (string, error) {
+	if len(samples) == 0 {
+		return "", nil
+	}
+	if r.cloud != nil {
+		text, _, err := r.cloud.transcribeContext(ctx, samples, 2)
+		return text, err
+	}
+	return r.transcribe(samples)
+}
+
 func (r *recognizer) transcribe(samples []float32) (string, error) {
 	if len(samples) == 0 {
 		return "", nil
+	}
+	if r.cloud != nil {
+		text, _, err := r.cloud.transcribeContext(context.Background(), samples, 2)
+		return text, err
 	}
 	if r.gpu != nil {
 		return r.gpu.transcribe(samples)
@@ -164,7 +190,7 @@ func chunkCaption(ctx context.Context, r *recognizer, root, media string, offset
 	if err := ctx.Err(); err != nil {
 		return caption{}, false, err
 	}
-	text, err := r.transcribe(samples[first:last])
+	text, err := r.transcribeContext(ctx, samples[first:last])
 	at := time.Duration(offset) * time.Second
 	return caption{
 		Start: at + time.Duration(first)*time.Second/sampleRate,

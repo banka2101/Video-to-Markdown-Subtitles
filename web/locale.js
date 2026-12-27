@@ -7,7 +7,30 @@ const englishLabels = {
  "减小字幕字号":"Smaller captions","增大字幕字号":"Larger captions",
  "字幕上置":"Top","字幕下置":"Bottom",
   "课听": "Keting",
+  "本地与云端语音字幕": "Local & cloud speech captions",
   "本地语音字幕": "Local speech captions",
+  "DeepSeek 云端 ASR 设置": "DeepSeek Cloud ASR settings",
+  "免下载本地权重、不占 GPU/CPU，适合轻薄笔记本。按音频秒数计费，自动识别中英日韩等 21 种语言。API Key 仅保存在本便携目录的 settings.json 中。": "No local weights or GPU/CPU inference needed—ideal for laptops. Billed per audio second with automatic detection across 21 languages. The API key stays in settings.json inside this portable folder.",
+  "DeepSeek API Key（sk-...）": "DeepSeek API Key (sk-...)",
+  "显示或隐藏 API Key": "Show or hide API Key",
+  "系统声音实时字幕模式": "Live system-audio mode",
+  "均衡跟字（默认推荐 · 低延迟＋整句准确）": "Balanced live (Recommended · snappy & accurate)",
+  "极速跟字（320ms 步进 · 贴近本地节奏）": "Ultra-fast live (320ms cadence · near-local feel)",
+  "整句省费（停顿整句 · 1× 最低费用）": "Sentence economy (Full clause on pause · 1× cost)",
+  "保存配置": "Save settings",
+  "测试连接与延迟": "Test latency",
+  "清除 Key": "Clear key",
+  "API 文档": "API docs",
+  "支持内置 DeepSeek 云端 ASR（免本地模型），也支持将本地模型放在 models 的独立子目录。本地已适配 Qwen3-ASR、Whisper ONNX、Gemma 4 音频模型和 SenseVoice。具体文件见模型目录说明。": "Use built-in DeepSeek Cloud ASR with zero local downloads, or place local models in subfolders under models/. Local adapters support Qwen3-ASR, Whisper ONNX, audio-capable Gemma 4, and SenseVoice.",
+  "DeepSeek 云端配置已保存到便携目录": "DeepSeek settings saved to the portable folder.",
+  "已清除便携目录中的 DeepSeek API Key": "Cleared DeepSeek API Key from settings.json.",
+  "正在测试 DeepSeek 云端连接与延迟…": "Testing DeepSeek cloud connection and latency…",
+  "正在连接 DeepSeek 云端 ASR…": "Connecting to DeepSeek Cloud ASR…",
+  "请先在「模型」设置中填写 DeepSeek API Key": "Enter a DeepSeek API Key in Models settings first.",
+  "请先填写 DeepSeek API Key": "Enter a DeepSeek API Key first.",
+  "云端 API · DeepSeek（免本地 GPU/CPU）": "Cloud API · DeepSeek (no local GPU/CPU)",
+  "云端 API · 请在「模型」设置中填写 DeepSeek API Key": "Cloud API · Set a DeepSeek API Key in Models settings",
+  "DeepSeek 云端 ASR 为内置云端引擎，无需卸载": "DeepSeek Cloud ASR is built-in and cannot be uninstalled.",
   "选择字幕来源": "Choose a caption source",
   "模型与设置": "Models and settings",
   "模型": "Models",
@@ -94,6 +117,9 @@ const englishLabels = {
   "极速转写完成 · 已保存 ": "Transcription complete · Saved ",
   "已保存到 exports / ": "Saved to exports / ",
   "极速转写 · ": "Transcribing · ",
+  "连接正常 · 热连接延迟 ": "Connected · warm latency ",
+  "测试失败：": "Test failed: ",
+  "云端 API · DeepSeek · ": "Cloud API · DeepSeek · ",
   "已处理": "Processed",
   "已适配 · Q8 + BF16 · 约 2.81 GB": "Q8 + BF16 · 2.81 GB",
   "已适配 · Q8 + BF16 · 约 1.18 GB": "Q8 + BF16 · 1.18 GB",
@@ -105,7 +131,7 @@ let uiEnglish = false;
 function uiLabel(value) {
   if (!uiEnglish || typeof value !== 'string') return value;
   if (Object.hasOwn(englishLabels,value)) return englishLabels[value];
-  for (const prefix of ['模型已就绪 · ','系统声音 · ','极速转写完成 · 已保存 ','已保存到 exports / ','极速转写 · ']) {
+  for (const prefix of ['模型已就绪 · ','系统声音 · ','极速转写完成 · 已保存 ','已保存到 exports / ','极速转写 · ','连接正常 · 热连接延迟 ','测试失败：','云端 API · DeepSeek · ']) {
     if (value.startsWith(prefix)) return englishLabels[prefix]+value.slice(prefix.length).replace(/ 段$/,' segments');
   }
   return value;

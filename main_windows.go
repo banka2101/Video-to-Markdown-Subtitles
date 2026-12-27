@@ -160,8 +160,13 @@ func runLoopbackCheck(root string, duration time.Duration) error {
 		if result.finished {
 			break
 		}
-		captions = append(captions, result.entry)
-		fmt.Println(timestamp(result.entry.Start, false), result.entry.Text)
+		if result.partial {
+			continue
+		}
+		if result.entry.Text != "" {
+			captions = append(captions, result.entry)
+			fmt.Println(timestamp(result.entry.Start, false), result.entry.Text)
+		}
 	}
 	path, err := exportCaptions(root, "系统声音测试.wav", captions, true)
 	if err == nil {
@@ -183,17 +188,27 @@ func runTranscribe(root, media string) error {
 	ctx := context.Background()
 	start := time.Now()
 	var captions []caption
-	for offset := 0; ; offset += chunkSeconds {
-		entry, eof, err := chunkCaption(ctx, r, root, media, offset)
+	if r.cloud != nil {
+		captions, _, err = transcribeCloudFile(ctx, root, r, media, 0, 6)
 		if err != nil {
 			return err
 		}
-		if eof {
-			break
-		}
-		if entry.Text != "" {
-			captions = append(captions, entry)
+		for _, entry := range captions {
 			fmt.Println(timestamp(entry.Start, false), entry.Text)
+		}
+	} else {
+		for offset := 0; ; offset += chunkSeconds {
+			entry, eof, err := chunkCaption(ctx, r, root, media, offset)
+			if err != nil {
+				return err
+			}
+			if eof {
+				break
+			}
+			if entry.Text != "" {
+				captions = append(captions, entry)
+				fmt.Println(timestamp(entry.Start, false), entry.Text)
+			}
 		}
 	}
 	for _, markdown := range []bool{true, false} {

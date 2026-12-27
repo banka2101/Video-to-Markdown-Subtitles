@@ -112,6 +112,8 @@ type window struct {
 	cancel                                                      context.CancelFunc
 	media, status, adapter                                      string
 	entries                                                     map[int]caption
+	inFlight                                                    map[int]bool
+	inFlightCount                                               int
 	generation, search                                          int
 	busy, batch, failed                                         bool
 	speed                                                       int
@@ -147,6 +149,9 @@ type window struct {
 	preparing                                                   bool
 	prepared                                                    chan preparedModel
 	modelError                                                  string
+	deepseekTesting                                             bool
+	deepseekTestStatus                                          string
+	deepseekTestDone                                            chan deepseekTestResult
 	overlayPressed                                              int
 	overlayLevels                                               [3]int
 	lastModelScan                                               time.Time
@@ -175,7 +180,8 @@ func runWindow(root, initial string, checkWeb bool) error {
 		dpi = 96
 	}
 	w := &window{root: root, dpi: dpi, fonts: make(map[int]uintptr),
-		result: make(chan chunkResult, 1), model: make(chan *recognizer, 1),
+		result: make(chan chunkResult, 16), model: make(chan *recognizer, 1),
+		inFlight: make(map[int]bool), deepseekTestDone: make(chan deepseekTestResult, 1),
 		status: "选择本地视频", adapter: strings.Join(gpuNames(), " · "), checkWeb: checkWeb}
 	if checkWeb {
 		w.webTestMedia = initial
@@ -341,6 +347,20 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	case 0x8003:
 		w.drainAgent()
 		return 0
+	case 0x8004:
+		if w.desktopMode {
+			w.tickDesktop()
+			if w.web != nil {
+				w.web.send()
+			}
+		}
+		return 0
+	case 0x8005:
+		w.tick()
+		if w.web != nil {
+			w.web.send()
+		}
+		return 0
 	case 0x0233: // WM_DROPFILES
 		var buf [32768]uint16
 		if win(shell, "DragQueryFileW", wp, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf))) > 0 {
@@ -457,6 +477,7 @@ func (w *window) open(path string) {
 	w.desktopMode = false
 	w.media, w.status = path, "正在打开视频…"
 	w.entries = make(map[int]caption)
+	w.inFlight = make(map[int]bool)
 	w.player.cmd("set", "pause", "yes")
 	w.player.cmd("set", "speed", "1.0")
 	w.player.cmd("set", "video-rotate", "0")
@@ -555,29 +576,51 @@ func (w *window) action(id int) {
 	}
 }
 
+func (w *window) isCloudModel() bool {
+	return w.settings.Model == deepseekModelID
+}
+
+func (w *window) maxParallelChunks() int {
+	if !w.isCloudModel() {
+		return 1
+	}
+	if w.batch {
+		return 6
+	}
+	return 3
+}
+
 func (w *window) tick() {
 	defer w.syncFastView(w.fastTranscribing())
 	w.tickAgentFiles()
 	w.tickModel()
 	w.tickFullscreenControls()
 	defer win(user, "InvalidateRect", w.hwnd, 0, 0)
-	select {
-	case done := <-w.result:
-		w.busy = false
-		if done.generation == w.generation {
-			if done.err != nil {
-				w.failed = true
-				w.status = done.err.Error()
-			} else {
-				w.entries[done.offset] = done.entry
-				if w.checkTimeout != nil {
-					w.checkTimeout.Reset(60 * time.Second)
-				}
-				w.subtitleDirty = true
+	for {
+		select {
+		case done := <-w.result:
+			if w.inFlightCount > 0 {
+				w.inFlightCount--
 			}
+			w.busy = w.inFlightCount > 0
+			if done.generation == w.generation {
+				delete(w.inFlight, done.offset)
+				if done.err != nil {
+					w.failed = true
+					w.status = done.err.Error()
+				} else {
+					w.entries[done.offset] = done.entry
+					if w.checkTimeout != nil {
+						w.checkTimeout.Reset(60 * time.Second)
+					}
+					w.subtitleDirty = true
+				}
+			}
+		default:
+			goto drainedChunks
 		}
-	default:
 	}
+drainedChunks:
 	if w.desktopMode {
 		w.tickDesktop()
 		return
@@ -611,23 +654,43 @@ func (w *window) tick() {
 		w.queue = nil
 	}
 	w.advanceQueue()
-	if w.busy || w.preparing || w.failed || w.length <= 0 || w.media == "" {
+	if w.preparing || w.failed || w.length <= 0 || w.media == "" {
+		return
+	}
+	limit := w.maxParallelChunks()
+	if w.inFlightCount >= limit {
 		return
 	}
 	start := max(int(w.pos)/chunkSeconds*chunkSeconds, 0)
-	for _, offset := range []int{start, start + chunkSeconds, start + 2*chunkSeconds} {
-		if _, ok := w.entries[offset]; !ok && float64(offset) < w.length {
-			w.schedule(offset)
+	lookahead := []int{start, start + chunkSeconds, start + 2*chunkSeconds}
+	if w.isCloudModel() {
+		lookahead = append(lookahead, start+3*chunkSeconds)
+	}
+	for _, offset := range lookahead {
+		if w.inFlightCount >= limit {
 			return
+		}
+		_, done := w.entries[offset]
+		if !done && !w.inFlight[offset] && float64(offset) < w.length {
+			w.schedule(offset)
 		}
 	}
 	if w.batch {
-		for float64(w.search) < w.length {
-			if _, ok := w.entries[w.search]; !ok {
+		for w.inFlightCount < limit && float64(w.search) < w.length {
+			_, done := w.entries[w.search]
+			if !done && !w.inFlight[w.search] {
 				w.schedule(w.search)
-				return
 			}
 			w.search += chunkSeconds
+		}
+		if w.inFlightCount > 0 {
+			return
+		}
+		for offset := 0; float64(offset) < w.length; offset += chunkSeconds {
+			if _, ok := w.entries[offset]; !ok {
+				w.schedule(offset)
+				return
+			}
 		}
 		w.batch = false
 		w.status = "完整视频转写完成"
@@ -641,12 +704,17 @@ func (w *window) tick() {
 		} else {
 			w.finishQueueItem()
 		}
-	} else if strings.HasPrefix(w.status, "正在") {
+	} else if w.inFlightCount == 0 && strings.HasPrefix(w.status, "正在") {
 		w.status = engineDescription()
 	}
 }
 
 func (w *window) schedule(offset int) {
+	if w.inFlight == nil {
+		w.inFlight = make(map[int]bool)
+	}
+	w.inFlight[offset] = true
+	w.inFlightCount++
 	w.busy = true
 	if w.batch {
 		w.status = fmt.Sprintf("极速转写 · %d / %d 段", len(w.entries), int(w.length)/chunkSeconds+1)
@@ -663,10 +731,22 @@ func (w *window) schedule(offset int) {
 			engine, result.err = openRecognizer(w.root)
 		}
 		if result.err == nil {
-			result.entry, result.eof, result.err = chunkCaption(ctx, engine, w.root, media, offset)
-			w.model <- engine
+			if engine.cloud != nil {
+				// Cloud runtime is concurrent-safe; return immediately so sibling workers share the HTTP/2 pool.
+				select {
+				case w.model <- engine:
+				default:
+				}
+				result.entry, result.eof, result.err = chunkCaption(ctx, engine, w.root, media, offset)
+			} else {
+				result.entry, result.eof, result.err = chunkCaption(ctx, engine, w.root, media, offset)
+				w.model <- engine
+			}
 		}
 		w.result <- result
+		if w.hwnd != 0 {
+			win(user, "PostMessageW", w.hwnd, 0x8005, 0, 0)
+		}
 	}()
 }
 

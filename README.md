@@ -2,14 +2,14 @@
 
 [English](README.en.md) · 简体中文
 
-一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。软件由本地 ASR 模型赋能，附带自定义热词功能和 Cli 命令行模式，可供 Agent 调用软件。
+一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。支持本地离线 ASR 模型与按量计费的 **DeepSeek 云端 ASR**（免下载大模型、不占本地 GPU/CPU，适合轻薄笔记本），附带自定义热词功能和 CLI 命令行模式，可供 Agent 调用软件。
 
 ![课听主界面](docs/images/home.png)
 
 ## 从视频到学习文档
 
 1. 从本项目的发行版下载 Windows x64 便携 ZIP，解压整个目录，双击首层的 `VideoToMarkdown.exe`。点击「模型」可在「界面语言 / Language」中切换 English。
-2. 打开「模型」，从魔搭下载识别模型。默认推荐 Qwen3-ASR 1.7B；只使用 CPU 时建议从 0.6B 开始。模型就绪后可以离线转写。
+2. 打开「模型」，可直接选择内置的 **DeepSeek ASR（云端按量计费）** 并填入 API Key（无需下载本地权重，不占本机算力），或从魔搭下载本地离线模型（默认推荐 Qwen3-ASR 1.7B；仅用 CPU 时建议从 0.6B 开始）。
 3. 打开一个视频，点「极速转写」。完成后，点「打开输出文件夹」取出 MD。要整理一套课，点「文件夹所有视频 → MD」，每个视频会生成独立文档。
 
 ![极速转写进度](docs/images/fast.png)
@@ -32,12 +32,13 @@
 
 ## 模型与设备
 
-| 模型 | CPU | Vulkan GPU |
-| --- | --- | --- |
-| Qwen3-ASR 0.6B / 1.7B | 支持 | 支持 |
-| OpenAI Whisper Tiny / large-v3-turbo | 支持 | 当前适配器使用 CPU |
-| Google Gemma 4 E2B 音频模型 | 支持 | 支持 |
-| SenseVoice Small INT8 | 支持 | 当前使用 CPU |
+| 模型 | CPU | Vulkan GPU | 说明 |
+| --- | --- | --- | --- |
+| DeepSeek ASR（内置云端） | 免本地算力 | 免本地算力 | 按音频秒数计费，自动识别 21 种语言，支持并发极速转写与低延迟系统实时字幕 |
+| Qwen3-ASR 0.6B / 1.7B | 支持 | 支持 | 本地离线，支持自定义热词 |
+| OpenAI Whisper Tiny / large-v3-turbo | 支持 | 当前适配器使用 CPU | 本地离线 |
+| Google Gemma 4 E2B 音频模型 | 支持 | 支持 | 本地离线 |
+| SenseVoice Small INT8 | 支持 | 当前使用 CPU | 本地离线 |
 
 
 「自动检测」优先使用可用的 Vulkan GPU，也可以手动指定 CPU 或 GPU。模型文件与推理设备独立选择。

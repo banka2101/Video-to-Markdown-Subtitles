@@ -163,27 +163,45 @@ func currentModel(root string) (modelSpec, error) {
 		}
 		return modelSpec{}, fmt.Errorf("请选择或下载识别模型")
 	}
+	prefs := loadPreferences(root)
+	if prefs.Model == deepseekModelID {
+		return deepseekModelSpec(), nil
+	}
 	catalog := scanModels(root)
 	if len(catalog) == 0 {
-		return modelSpec{}, fmt.Errorf("models 目录中没有完整的兼容 Qwen3-ASR 模型")
+		if resolveDeepSeekKey(prefs) != "" {
+			return deepseekModelSpec(), nil
+		}
+		return modelSpec{}, fmt.Errorf("models 目录中没有完整的本地模型，也未配置 DeepSeek API Key")
 	}
 	return catalog[0], nil
 }
 
 type preferences struct {
-	Hotwords       string   `json:"enabledHotwordProfiles,omitempty"`
-	VideoSize      int      `json:"videoFontSize"`
-	VideoTop       bool     `json:"videoCaptionsTop"`
-	Language       string   `json:"language,omitempty"`
-	Model          string   `json:"model"`
-	Backend        string   `json:"backend"`
-	FontSize       int32    `json:"subtitleFontSize"`
-	SubtitleLayout string   `json:"subtitleLayout"`
-	OverlayBounds  [4]int32 `json:"overlayBounds"`
+	Hotwords         string   `json:"enabledHotwordProfiles,omitempty"`
+	VideoSize        int      `json:"videoFontSize"`
+	VideoTop         bool     `json:"videoCaptionsTop"`
+	Language         string   `json:"language,omitempty"`
+	Model            string   `json:"model"`
+	Backend          string   `json:"backend"`
+	FontSize         int32    `json:"subtitleFontSize"`
+	SubtitleLayout   string   `json:"subtitleLayout"`
+	OverlayBounds    [4]int32 `json:"overlayBounds"`
+	DeepSeekAPIKey   string   `json:"deepseekApiKey,omitempty"`
+	DeepSeekEndpoint string   `json:"deepseekEndpoint,omitempty"`
+	DeepSeekLiveMode string   `json:"deepseekLiveMode,omitempty"`
+}
+
+func (p preferences) redacted() preferences {
+	copyPrefs := p
+	if key := resolveDeepSeekKey(p); key != "" {
+		copyPrefs.DeepSeekAPIKey = maskAPIKey(key)
+	}
+	return copyPrefs
 }
 
 func loadPreferences(root string) preferences {
-	p := preferences{FontSize: 28, SubtitleLayout: "overlay", Backend: "auto"}
+	p := preferences{FontSize: 28, SubtitleLayout: "overlay", Backend: "auto", DeepSeekLiveMode: "balanced"}
 	raw, _ := os.ReadFile(filepath.Join(root, "settings.json"))
 	_ = json.Unmarshal(raw, &p)
 	if p.VideoSize == 0 {
@@ -196,6 +214,9 @@ func loadPreferences(root string) preferences {
 	}
 	if p.Backend != "gpu" && p.Backend != "cpu" {
 		p.Backend = "auto"
+	}
+	if p.DeepSeekLiveMode != "fast" && p.DeepSeekLiveMode != "economy" {
+		p.DeepSeekLiveMode = "balanced"
 	}
 	return p
 }

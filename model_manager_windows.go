@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,12 @@ type preparedModel struct {
 	err    error
 }
 
+type deepseekTestResult struct {
+	latencyMS int64
+	proto     string
+	err       error
+}
+
 func (w *window) initModels() {
 	w.settings = loadPreferences(w.root)
 	if err := initHotwords(w.root); err != nil {
@@ -21,8 +28,12 @@ func (w *window) initModels() {
 	}
 	selectedBackend.Store(w.settings.Backend)
 	w.catalog = scanModels(w.root)
-	if len(w.catalog) == 0 {
-		w.modelDialog = true
+	if w.settings.Model == deepseekModelID {
+		selectedModel.Store(deepseekModelSpec())
+		if resolveDeepSeekKey(w.settings) == "" {
+			w.modelDialog = true
+		}
+		return
 	}
 	for _, model := range w.catalog {
 		if model.ID == w.settings.Model {
@@ -34,7 +45,14 @@ func (w *window) initModels() {
 		chosen := w.catalog[0]
 		selectedModel.Store(chosen)
 		w.settings.Model = chosen.ID
+		return
 	}
+	if resolveDeepSeekKey(w.settings) != "" {
+		selectedModel.Store(deepseekModelSpec())
+		w.settings.Model = deepseekModelID
+		return
+	}
+	w.modelDialog = true
 }
 
 func (w *window) prepareModel() {
@@ -43,8 +61,18 @@ func (w *window) prepareModel() {
 	}
 	w.preparing = true
 	w.modelError = ""
-	w.status = "正在装载所选模型，完成后会保留在内存中…"
-	go func() { r, err := openRecognizer(w.root); w.prepared <- preparedModel{r, err} }()
+	if w.settings.Model == deepseekModelID {
+		w.status = "正在连接 DeepSeek 云端 ASR…"
+	} else {
+		w.status = "正在装载所选模型，完成后会保留在内存中…"
+	}
+	go func() {
+		r, err := openRecognizer(w.root)
+		w.prepared <- preparedModel{r, err}
+		if w.hwnd != 0 {
+			win(user, "PostMessageW", w.hwnd, 0x8005, 0, 0)
+		}
+	}()
 }
 
 func (w *window) tickModel() {
@@ -61,9 +89,25 @@ func (w *window) tickModel() {
 			w.status = w.modelError
 		} else {
 			w.model <- result.engine
+			w.failed = false
 			w.status = "模型已就绪 · " + engineDescription()
 		}
 	default:
+	}
+
+	if w.deepseekTestDone != nil {
+		select {
+		case res := <-w.deepseekTestDone:
+			w.deepseekTesting = false
+			if res.err != nil {
+				w.deepseekTestStatus = "测试失败：" + res.err.Error()
+			} else if res.proto != "" {
+				w.deepseekTestStatus = fmt.Sprintf("连接正常 · 热连接延迟 %d ms (%s)", res.latencyMS, res.proto)
+			} else {
+				w.deepseekTestStatus = fmt.Sprintf("连接正常 · 热连接延迟 %d ms", res.latencyMS)
+			}
+		default:
+		}
 	}
 }
 
@@ -83,7 +127,7 @@ func (w *window) chooseModel(id, backend string) {
 		return
 	}
 	w.catalog = scanModels(w.root)
-	for _, model := range w.catalog {
+	for _, model := range modelsWithCloud(w.catalog) {
 		if model.ID != id {
 			continue
 		}
@@ -96,7 +140,11 @@ func (w *window) chooseModel(id, backend string) {
 		default:
 		}
 		shutdownGPU()
-		deviceStatus.Store("正在检测可用推理设备…")
+		if model.Engine == "deepseek" {
+			deviceStatus.Store("云端 API · DeepSeek（免本地 GPU/CPU）")
+		} else {
+			deviceStatus.Store("正在检测可用推理设备…")
+		}
 		selectedModel.Store(model)
 		selectedBackend.Store(backend)
 		w.settings.Model = id
@@ -106,6 +154,7 @@ func (w *window) chooseModel(id, backend string) {
 		w.failed = false
 		w.modelError = ""
 		w.entries = make(map[int]caption)
+		w.inFlight = make(map[int]bool)
 		if w.player != nil {
 			_ = w.player.cmd("sub-remove")
 			w.waiting = false
@@ -114,6 +163,73 @@ func (w *window) chooseModel(id, backend string) {
 		return
 	}
 	w.status = "模型目录已变化，请重新扫描"
+}
+
+func (w *window) saveDeepSeekSettings(apiKey, liveMode string, clearKey bool) {
+	if w.modelInUse() {
+		w.deepseekTestStatus = "请先暂停播放并结束转写，再修改云端配置"
+		return
+	}
+	next := w.settings
+	if clearKey {
+		next.DeepSeekAPIKey = ""
+	} else if trimmed := strings.TrimSpace(apiKey); trimmed != "" {
+		next.DeepSeekAPIKey = trimmed
+	}
+	if liveMode == "fast" || liveMode == "balanced" || liveMode == "economy" {
+		next.DeepSeekLiveMode = liveMode
+	}
+	if err := savePreferences(w.root, next); err != nil {
+		w.deepseekTestStatus = "保存配置失败：" + err.Error()
+		return
+	}
+	w.settings = next
+	if clearKey {
+		w.deepseekTestStatus = "已清除便携目录中的 DeepSeek API Key"
+	} else {
+		w.deepseekTestStatus = "DeepSeek 云端配置已保存到便携目录"
+	}
+	if w.settings.Model == deepseekModelID {
+		select {
+		case old := <-w.model:
+			old.close()
+		default:
+		}
+		w.failed = false
+		w.modelError = ""
+		w.prepareModel()
+	} else if !clearKey && w.settings.Model == "" && resolveDeepSeekKey(w.settings) != "" {
+		w.chooseModel(deepseekModelID, w.settings.Backend)
+	}
+}
+
+func (w *window) startDeepSeekTest(apiKey string) {
+	if w.deepseekTesting {
+		return
+	}
+	key := strings.TrimSpace(apiKey)
+	if key == "" {
+		key = resolveDeepSeekKey(w.settings)
+	}
+	if key == "" {
+		w.deepseekTestStatus = "请先填写 DeepSeek API Key"
+		return
+	}
+	endpoint := resolveDeepSeekEndpoint(w.settings)
+	w.deepseekTesting = true
+	w.deepseekTestStatus = "正在测试 DeepSeek 云端连接与延迟…"
+	if w.deepseekTestDone == nil {
+		w.deepseekTestDone = make(chan deepseekTestResult, 1)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		ms, proto, err := testDeepSeekConnection(ctx, key, endpoint)
+		w.deepseekTestDone <- deepseekTestResult{latencyMS: ms, proto: proto, err: err}
+		if w.hwnd != 0 {
+			win(user, "PostMessageW", w.hwnd, 0x8005, 0, 0)
+		}
+	}()
 }
 
 func (w *window) saveSession() bool {
@@ -155,6 +271,7 @@ func (w *window) unloadMedia() {
 	w.desktopMode = false
 	w.desktopEntries = nil
 	w.entries = make(map[int]caption)
+	w.inFlight = make(map[int]bool)
 	w.pos = 0
 	w.openedAt = time.Time{}
 	w.loadPending = false
@@ -200,7 +317,7 @@ func (w *window) modelInUse() bool {
 func (w *window) refreshModelCatalog() {
 	w.lastModelScan = time.Now()
 	w.catalog = scanModels(w.root)
-	if w.settings.Model == "" {
+	if w.settings.Model == "" || w.settings.Model == deepseekModelID {
 		return
 	}
 	for _, m := range w.catalog {
@@ -230,6 +347,10 @@ func (w *window) clearMissingModel() {
 }
 
 func (w *window) uninstallModel(id string) {
+	if id == deepseekModelID {
+		w.status = "DeepSeek 云端 ASR 为内置云端引擎，无需卸载"
+		return
+	}
 	dl := downloadSnapshot()
 	if w.modelInUse() || dl.Status == "checking" || dl.Status == "downloading" {
 		w.status = "请先结束当前任务，再卸载模型"

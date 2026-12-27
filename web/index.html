@@ -17,7 +17,7 @@
   <header class="bar">
     <div class="identity">
       <div class="mark" aria-hidden="true"><i>graphic_eq</i></div>
-      <div><h1>课听</h1><p>本地语音字幕</p></div>
+      <div><h1>课听</h1><p>本地与云端语音字幕</p></div>
     </div>
     <div class="open-actions" aria-label="选择字幕来源">
 	  <md-outlined-button id="hotwords" title="热词用于帮助识别专业术语，例如洛必达法则、特征值。勾选相关词表，从下一段识别生效。">热词</md-outlined-button>
@@ -116,7 +116,30 @@
     </div>
     <div id="remove-confirm" hidden><p id="remove-prompt"></p><md-outlined-button id="keep-model">取消</md-outlined-button> <md-filled-button id="confirm-remove">确认卸载</md-filled-button>
     </div>
-    <p class="dialog-note">每个模型放在 models 的独立子目录。已适配 Qwen3-ASR、Whisper ONNX、Gemma 4 音频模型。Qwen/Gemma 可用 CPU 或 Vulkan GPU；当前 Whisper 适配器使用 CPU。具体文件见模型目录说明。</p>
+    <section id="deepseek-panel" class="cloud-card" aria-label="DeepSeek 云端 ASR 设置" hidden>
+      <h3>DeepSeek 云端 ASR 设置</h3>
+      <p class="dialog-note">免下载本地权重、不占 GPU/CPU，适合轻薄笔记本。按音频秒数计费，自动识别中英日韩等 21 种语言。API Key 仅保存在本便携目录的 settings.json 中。</p>
+      <p id="deepseek-key-state" class="cloud-key-state"></p>
+      <md-outlined-text-field id="deepseek-key" type="password" label="DeepSeek API Key（sk-...）" maxlength="256">
+        <button type="button" id="deepseek-key-toggle" class="key-eye" slot="trailing-icon" aria-label="显示或隐藏 API Key" aria-pressed="false" title="显示或隐藏 API Key">
+          <svg class="eye-open" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2 9.2 1 12c1 2.8 5.5 7 11 7s10-4.2 11-7c-1-2.8-5.5-7-11-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+          <svg class="eye-closed" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" hidden><path fill="currentColor" d="M2.8 2.1 1.4 3.5l3.2 3.2C2.6 8.2 1.4 10.1 1 12c1 2.8 5.5 7 11 7 2.1 0 4.1-.6 5.8-1.6l2.7 2.7 1.4-1.4L2.8 2.1zM12 17c-4.2 0-7.7-2.8-8.8-5 .6-1.2 1.8-2.6 3.5-3.6l1.7 1.7A4.5 4.5 0 0 0 12 16.5c.8 0 1.6-.2 2.3-.6l1.7 1.7c-1.2.9-2.6 1.4-4 1.4zm0-9.5c-.4 0-.8.1-1.2.2l-1.6-1.6c.9-.1 1.8-.1 2.8-.1 4.2 0 7.7 2.8 8.8 5-.5 1-1.4 2.1-2.6 3l-1.5-1.5a4.5 4.5 0 0 0-4.7-5z"/></svg>
+        </button>
+      </md-outlined-text-field>
+      <md-outlined-select id="deepseek-live-mode" label="系统声音实时字幕模式">
+        <md-select-option value="balanced" selected><div slot="headline">均衡跟字（默认推荐 · 低延迟＋整句准确）</div></md-select-option>
+        <md-select-option value="fast"><div slot="headline">极速跟字（320ms 步进 · 贴近本地节奏）</div></md-select-option>
+        <md-select-option value="economy"><div slot="headline">整句省费（停顿整句 · 1× 最低费用）</div></md-select-option>
+      </md-outlined-select>
+      <div class="dialog-row cloud-actions">
+        <md-filled-tonal-button id="deepseek-save">保存配置</md-filled-tonal-button>
+        <md-outlined-button id="deepseek-test">测试连接与延迟</md-outlined-button>
+        <md-outlined-button id="deepseek-clear" hidden>清除 Key</md-outlined-button>
+        <md-outlined-button id="deepseek-docs">API 文档</md-outlined-button>
+      </div>
+      <p id="deepseek-test-status" role="status"></p>
+    </section>
+    <p class="dialog-note">支持内置 DeepSeek 云端 ASR（免本地模型），也支持将本地模型放在 models 的独立子目录。本地已适配 Qwen3-ASR、Whisper ONNX、Gemma 4 音频模型和 SenseVoice。具体文件见模型目录说明。</p>
 
     <section class="model-downloads" aria-label="模型下载"><h3>模型下载</h3><p class="dialog-note">后台从模型页面指定的来源下载并校验，完成后即可选择。下面列出的模型均有对应适配器；模型大小和准确率不同，默认仍为 Qwen 1.7B。</p><div id="download-task" hidden><p id="download-label" role="status"></p><progress id="download-progress" max="1" value="0"></progress><md-outlined-button id="cancel-download">取消下载</md-outlined-button></div><div id="download-offers"></div></section>
     </div><div slot="actions"><md-filled-button id="models-done">完成</md-filled-button></div>

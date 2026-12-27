@@ -74,6 +74,18 @@
    }
  }
   let dialogTargetOpen=false;
+  let lastServerDeepSeekKey=null;
+  let deepSeekKeyVisible=false;
+  function setDeepSeekKeyVisible(visible){
+    deepSeekKeyVisible=Boolean(visible);
+    const input=$('deepseek-key'), btn=$('deepseek-key-toggle');
+    if(input)input.type=deepSeekKeyVisible?'text':'password';
+    if(btn){
+      btn.setAttribute('aria-pressed',String(deepSeekKeyVisible));
+      btn.querySelector('.eye-open').hidden=deepSeekKeyVisible;
+      btn.querySelector('.eye-closed').hidden=!deepSeekKeyVisible;
+    }
+  }
 
   function publishVideoBounds() {
     const r = video.getBoundingClientRect();
@@ -218,7 +230,11 @@
 	disabled('subtitle-layout',!local);
 	disabled('unload',!local);
 	const dialog=$('model-dialog');
-	if(Boolean(next.modelDialog)!==dialogTargetOpen){dialogTargetOpen=Boolean(next.modelDialog);if(dialogTargetOpen)dialog.show();else dialog.close();}
+	if(Boolean(next.modelDialog)!==dialogTargetOpen){
+	  dialogTargetOpen=Boolean(next.modelDialog);
+	  if(dialogTargetOpen)dialog.show();
+	  else {dialog.close();setDeepSeekKeyVisible(false);lastServerDeepSeekKey=null;}
+	}
 	const catalog=next.models||[];
 	for(const button of document.querySelectorAll('[data-remove]')){button.hidden=!catalog.some(m=>m.id===button.dataset.remove);button.disabled=Boolean(next.modelBusy)||downloading;}
  const modelSignature=JSON.stringify([catalog,next.selectedModel]);
@@ -230,14 +246,32 @@
 	  }));
 	  requestAnimationFrame(()=>{$('model-select').value=state?.selectedModel||'';});
 	}
+	const selected=catalog.find(m=>m.id===next.selectedModel);
+	const isCloud=selected?.engine==='deepseek';
 	$('model-select').disabled=Boolean(next.modelBusy);
-	$('backend-select').disabled=Boolean(next.modelBusy);
+	$('backend-select').disabled=Boolean(next.modelBusy)||isCloud;
 	$('backend-select').value=next.backend||'auto';
 	setText($('device-status'),next.deviceStatus||'正在检测推理设备…');
-	const selected=catalog.find(m=>m.id===next.selectedModel);
 	if(removeId && (!next.modelDialog || !catalog.some(m=>m.id===removeId) || downloading || next.modelBusy)) confirmRemoval('');
- disabled('remove-model',!selected||next.modelBusy||downloading);
+ disabled('remove-model',!selected||isCloud||next.modelBusy||downloading);
  setText($('model-folder'),selected?.folder||'未找到完整模型，请打开 models 目录检查文件');
+	$('deepseek-panel').hidden=!isCloud;
+	if(isCloud){
+	  const serverKey=next.deepseekApiKey||'';
+	  if(serverKey!==lastServerDeepSeekKey){
+	    lastServerDeepSeekKey=serverKey;
+	    $('deepseek-key').value=serverKey;
+	  }
+	  const keyState=next.deepseekKeySet?(uiEnglish?'Saved in portable settings.json ('+next.deepseekKeyHint+')':'已保存于便携目录 settings.json（'+next.deepseekKeyHint+'）'):(uiEnglish?'No API Key configured':'尚未配置 API Key');
+	  $('deepseek-key-state').textContent=keyState;
+	  $('deepseek-live-mode').value=next.deepseekLiveMode||'balanced';
+	  $('deepseek-live-mode').disabled=Boolean(next.modelBusy);
+	  disabled('deepseek-save',next.modelBusy);
+	  disabled('deepseek-test',next.deepseekTesting);
+	  $('deepseek-clear').hidden=!next.deepseekKeySet;
+	  disabled('deepseek-clear',next.modelBusy);
+	  setText($('deepseek-test-status'),next.deepseekTestStatus||'');
+	}
 	setText($('model-status'),(next.status?.includes('卸载')?next.status:'')||next.modelError||(next.preparing?'正在装载模型…':next.modelBusy?'当前任务进行中；暂停播放并停止转写后可切换。':'模型可切换，现有逐字稿会自动保存。'));
     setText($('fullscreen'),next.fullscreen?'退出全屏':'全屏');
     setText($('engine'),next.engine||'Qwen3-ASR 1.7B');
@@ -346,6 +380,23 @@
 	const selectEngine=()=>send('selectModel',{modelId:$('model-select').value,backend:$('backend-select').value});
 	$('model-select').addEventListener('change',selectEngine);
 	$('backend-select').addEventListener('change',selectEngine);
+	$('deepseek-key-toggle').addEventListener('click',()=>setDeepSeekKeyVisible(!deepSeekKeyVisible));
+	$('deepseek-save').addEventListener('click',()=>{
+	  const key=$('deepseek-key').value.trim();
+	  send('saveDeepSeek',{apiKey:key,liveMode:$('deepseek-live-mode').value,clearKey:key===''});
+	});
+	$('deepseek-live-mode').addEventListener('change',()=>{
+	  send('saveDeepSeek',{apiKey:'',liveMode:$('deepseek-live-mode').value,clearKey:false});
+	});
+	$('deepseek-test').addEventListener('click',()=>{
+	  send('testDeepSeek',{apiKey:$('deepseek-key').value.trim()});
+	});
+	$('deepseek-clear').addEventListener('click',()=>{
+	  $('deepseek-key').value='';
+	  lastServerDeepSeekKey='';
+	  send('saveDeepSeek',{apiKey:'',liveMode:$('deepseek-live-mode').value,clearKey:true});
+	});
+	$('deepseek-docs').addEventListener('click',()=>send('openDeepSeekDocs'));
   window.addEventListener('keydown',event=>{
     const editable=event.composedPath().some(el=>el instanceof HTMLElement&&(el.matches('input,textarea,select,md-slider,md-outlined-text-field')||el.isContentEditable));
     if(state?.fullscreen&&!state.fast&&!state.modelDialog&&!state.hotwordDialog&&menu.hidden&&!editable){
@@ -382,7 +433,7 @@
       const style=document.createElement('style');style.textContent='.scroller{scrollbar-width:thin;scrollbar-color:#c8bddb transparent}.scroller::-webkit-scrollbar{width:6px}.scroller::-webkit-scrollbar-thumb{background:#c8bddb;border-radius:8px}';$('model-dialog').shadowRoot.append(style);
       const scroller=$('model-dialog').shadowRoot.querySelector('.scroller');
       scroller.addEventListener('scroll',()=>{
-        for(const select of document.querySelectorAll('.model-fields md-outlined-select')){
+        for(const select of document.querySelectorAll('#model-dialog md-outlined-select')){
           if(select.open)select.open=false;
         }
       },{passive:true});

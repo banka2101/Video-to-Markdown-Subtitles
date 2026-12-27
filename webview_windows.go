@@ -258,6 +258,9 @@ type webRequest struct {
 	Backend       string  `json:"backend"`
 	Layout        string  `json:"layout"`
 	ControlHeight int32   `json:"controlHeight"`
+	APIKey        string  `json:"apiKey"`
+	LiveMode      string  `json:"liveMode"`
+	ClearKey      bool    `json:"clearKey"`
 	path          string
 }
 
@@ -480,6 +483,12 @@ func (s *webShell) apply(req webRequest) {
 		w.status = fmt.Sprintf("已找到 %d 个完整模型", len(w.catalog))
 	case "selectModel":
 		w.chooseModel(req.ModelID, req.Backend)
+	case "saveDeepSeek":
+		w.saveDeepSeekSettings(req.APIKey, req.LiveMode, req.ClearKey)
+	case "testDeepSeek":
+		w.startDeepSeekTest(req.APIKey)
+	case "openDeepSeekDocs":
+		win(shell, "ShellExecuteW", w.hwnd, uintptr(unsafe.Pointer(wide("open"))), uintptr(unsafe.Pointer(wide("https://api-docs.deepseek.com/zh-cn/guides/asr/"))), 0, 0, 1)
 	case "stopFast":
 		if w.fastTranscribing() {
 			w.action(batchID)
@@ -637,7 +646,10 @@ func (s *webShell) send() {
 		"engine":         engineDescription(),
 		"downloadOffers": downloadOffers, "download": downloadSnapshot(),
 		"hotwordDialog": w.hotwordDialog, "hotwordProfiles": hotwordProfiles(w.root, w.settings), "hotwordSupported": selectedHotwordsSupported(w.root),
-		"models": w.catalog, "selectedModel": w.settings.Model, "modelDialog": w.modelDialog,
+		"models": modelsWithCloud(w.catalog), "selectedModel": w.settings.Model, "modelDialog": w.modelDialog,
+		"deepseekKeySet": resolveDeepSeekKey(w.settings) != "", "deepseekKeyHint": maskAPIKey(resolveDeepSeekKey(w.settings)),
+		"deepseekApiKey": resolveDeepSeekKey(w.settings),
+		"deepseekLiveMode": w.settings.DeepSeekLiveMode, "deepseekTesting": w.deepseekTesting, "deepseekTestStatus": w.deepseekTestStatus,
 		"backend": w.settings.Backend, "deviceStatus": deviceDescription(),
 		"modelBusy": w.modelInUse(),
 		"preparing": w.preparing, "modelError": w.modelError,

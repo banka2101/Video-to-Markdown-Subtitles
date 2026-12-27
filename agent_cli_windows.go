@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -74,7 +76,7 @@ func runAgentCLI(root string, args []string) int {
 		case "help":
 			return agentOK(map[string]any{"usage": "VideoToMarkdown.exe --cli COMMAND [ARGS] [OPTIONS]", "commands": []string{"help", "models", "devices", "instances", "status", "transcript [--limit 200]", "transcribe FILE [--model ID] [--backend auto|gpu|cpu] [--format md|srt|both] [--max-seconds N]", "batch FOLDER [--model ID] [--backend auto|gpu|cpu] [--format md|srt|both]", "open FILE", "play", "pause", "seek SECONDS", "unload", "export md|srt|both", "model ID [--backend auto|gpu|cpu]", "subtitles start|stop", "overlay show|hide|font N|bounds X Y WIDTH HEIGHT", "layout overlay|separate", "fullscreen enter|exit", "batch-ui FOLDER", "close"}, "instance": "GUI commands accept --instance PID; default is the newest running instance in this portable directory", "output": "One JSON object; version=1; exit 0 on success, 1 on error. No GUI is created for headless commands."})
 		case "models":
-			return agentOK(map[string]any{"models": scanModels(root), "preferences": loadPreferences(root), "backends": []string{"auto", "gpu", "cpu"}})
+			return agentOK(map[string]any{"models": modelsWithCloud(scanModels(root)), "preferences": loadPreferences(root).redacted(), "backends": []string{"auto", "gpu", "cpu"}})
 		case "devices":
 			return agentOK(map[string]any{"gpuDevices": probeGPUs(root), "cpu": true, "dxgiAdapters": gpuNames()})
 		case "instances":
@@ -118,7 +120,7 @@ func agentTranscribe(root string, req agentRequest) agentResponse {
 	if backend != "auto" && backend != "gpu" && backend != "cpu" {
 		return agentError("invalid_backend", fmt.Errorf("backend 只能是 auto、gpu、cpu"))
 	}
-	catalog := scanModels(root)
+	catalog := modelsWithCloud(scanModels(root))
 	id := req.Options["model"]
 	if id == "" {
 		id = loadPreferences(root).Model
@@ -128,7 +130,7 @@ func agentTranscribe(root string, req agentRequest) agentResponse {
 	}
 	found := false
 	for _, model := range catalog {
-		if model.ID == id || id == "0.6B" && model.ID == "qwen3-asr-0.6b-gpu" || id == "1.7B" && model.ID == "qwen3-asr-gpu" {
+		if model.ID == id || id == "0.6B" && model.ID == "qwen3-asr-0.6b-gpu" || id == "1.7B" && model.ID == "qwen3-asr-gpu" || (strings.EqualFold(id, "deepseek") && model.ID == deepseekModelID) {
 			selectedModel.Store(model)
 			found = true
 			break
@@ -208,6 +210,9 @@ func agentTranscribe(root string, req agentRequest) agentResponse {
 }
 
 func transcribeAgentFile(root string, r *recognizer, file string, limit int) ([]caption, float64, error) {
+	if r.cloud != nil {
+		return transcribeCloudFile(context.Background(), root, r, file, limit, 6)
+	}
 	var entries []caption
 	var seconds float64
 	for offset := 0; limit == 0 || offset < limit; offset += chunkSeconds {
@@ -235,5 +240,89 @@ func transcribeAgentFile(root string, r *recognizer, file string, limit int) ([]
 			entries = append(entries, caption{Start: origin + time.Duration(first)*time.Second/sampleRate, End: origin + time.Duration(last)*time.Second/sampleRate, Text: text})
 		}
 	}
+	return entries, seconds, nil
+}
+
+func transcribeCloudFile(ctx context.Context, root string, r *recognizer, file string, limit, workers int) ([]caption, float64, error) {
+	type task struct {
+		offset      int
+		first, last int
+		samples     []float32
+	}
+	var tasks []task
+	var seconds float64
+	for offset := 0; limit == 0 || offset < limit; offset += chunkSeconds {
+		samples, err := extractAudio(ctx, root, file, offset)
+		if err != nil {
+			return nil, seconds, err
+		}
+		if len(samples) == 0 {
+			break
+		}
+		if limit > 0 {
+			samples = samples[:min(len(samples), (limit-offset)*sampleRate)]
+		}
+		seconds = float64(offset) + float64(len(samples))/sampleRate
+		first, last := voiceRange(samples)
+		if last == 0 {
+			continue
+		}
+		tasks = append(tasks, task{offset: offset, first: first, last: last, samples: samples[first:last]})
+	}
+	if len(tasks) == 0 {
+		return nil, seconds, nil
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	jobs := make(chan task, len(tasks))
+	for _, t := range tasks {
+		jobs <- t
+	}
+	close(jobs)
+
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		entries  []caption
+		firstErr error
+	)
+	workerCount := min(max(1, workers), len(tasks))
+	for i := 0; i < workerCount; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for t := range jobs {
+				if runCtx.Err() != nil {
+					return
+				}
+				text, err := r.transcribeContext(runCtx, t.samples)
+				if err != nil {
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = err
+						cancel()
+					}
+					mu.Unlock()
+					return
+				}
+				if text != "" {
+					origin := time.Duration(t.offset) * time.Second
+					entry := caption{
+						Start: origin + time.Duration(t.first)*time.Second/sampleRate,
+						End:   origin + time.Duration(t.last)*time.Second/sampleRate,
+						Text:  text,
+					}
+					mu.Lock()
+					entries = append(entries, entry)
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, seconds, firstErr
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Start < entries[j].Start })
 	return entries, seconds, nil
 }
