@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文
 
-一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。支持本地离线 ASR 模型与按量计费的 **DeepSeek 云端 ASR**（免下载大模型、不占本地 GPU/CPU，适合轻薄笔记本），附带自定义热词功能和 CLI 命令行模式，可供 Agent 调用软件。
+一款面向中文视频的 Windows 便携字幕工具。拥有实时字幕和将视频语音导出为 Markdown 的两项功能。例如看 B 站期末冲刺课或公开课时，可以把整节课转成带时间戳的 Markdown，再交给你的 AI Agent 进行讲解。支持本地离线 ASR 模型与按量计费的 **DeepSeek 云端 ASR**（云端推理、不占本地 GPU/CPU，适合轻薄笔记本），附带自定义热词功能和 CLI 命令行模式，可供 Agent 调用软件。
 
 ![课听主界面](docs/images/home.png)
 
@@ -34,7 +34,7 @@
 
 | 模型 | CPU | Vulkan GPU | 说明 |
 | --- | --- | --- | --- |
-| DeepSeek ASR（内置云端） | 免本地算力 | 免本地算力 | 按音频秒数计费，需自备 DeepSeek API key |
+| DeepSeek ASR（云端） | 云端 | 云端 | 按音频秒数计费，需自备 DeepSeek API key |
 | Qwen3-ASR 0.6B / 1.7B | 支持 | 支持 | 本地离线，支持自定义热词 |
 | OpenAI Whisper Tiny / large-v3-turbo | 支持 | 当前适配器使用 CPU | 本地离线 |
 | Google Gemma 4 E2B 音频模型 | 支持 | 支持 | 本地离线 |
